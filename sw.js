@@ -1,9 +1,10 @@
 // 수행기록 — 최소 서비스 워커 (네트워크 우선, 실패할 때만 캐시)
 // 파일이 바뀌면 마지막 버전 숫자만 올리면 됩니다.
-const CACHE = 'sr-practice-v2';
+const CACHE = 'sr-practice-v3';
 const ASSETS = [
   './', './index.html', './style.css', './config.js', './calc.js', './store.js', './app.js',
-  './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png'
+  './manifest.webmanifest', './favicon.ico',
+  './icons/favicon-32.png', './icons/favicon-64.png', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'
 ];
 
 self.addEventListener('install', (event) => {
