@@ -1,0 +1,16 @@
+{
+  "name": "수행기록",
+  "short_name": "수행기록",
+  "description": "개인용 수행 기록장 — 하루 한 장의 수행·목표·기분·몸 상태·날씨를 남기고 돌아봅니다.",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F2F6F2",
+  "theme_color": "#F2F6F2",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

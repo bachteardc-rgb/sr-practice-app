@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="ko" data-fs="100">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>수행기록</title>
+  <meta name="description" content="개인용 수행 기록장 — 하루 한 장의 수행·목표·기분·몸 상태·날씨를 남기고 돌아봅니다.">
+  <meta name="theme-color" content="#F2F6F2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="수행기록">
+  <link rel="stylesheet" href="style.css">
+  <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
+</head>
+<body>
+
+<header class="topbar" id="topbar">
+  <div class="topbar__title">수행기록</div>
+  <div class="topbar__right">
+    <span class="badge" id="modeBadge" hidden>데모 데이터</span>
+    <span class="topbar__status" id="saveChip"></span>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ======================= 오늘 ======================= -->
+  <section class="view" id="view-today" aria-label="오늘 기록">
+    <div class="datebar">
+      <button type="button" class="btn icon-btn" id="prevDay" aria-label="이전 날">‹</button>
+      <label class="datebar__field" for="dayInput">
+        <span class="datebar__text" id="dateText"></span>
+        <span class="sr-only">날짜 선택</span>
+        <input type="date" id="dayInput">
+      </label>
+      <button type="button" class="btn icon-btn" id="nextDay" aria-label="다음 날">›</button>
+    </div>
+    <div class="today-line">
+      <span class="today-line__date" id="todayLabel"></span>
+      <span class="pill pill--accent" id="todayBadge" hidden>오늘</span>
+    </div>
+
+    <!-- 날씨 (스크립트로 채움) -->
+    <section class="card weather" id="weatherCard" aria-live="polite"></section>
+
+    <!-- 수행·목표 -->
+    <section class="card">
+      <div class="card__head">
+        <h2>수행·목표</h2>
+        <span class="rate-pill" id="dayRatePill">달성률 –</span>
+      </div>
+      <div id="goalInputs" class="goal-list"></div>
+      <p class="hint" id="goalEmptyHint" hidden>적용되는 목표가 없습니다. <button type="button" class="link-btn" id="goSettingsLink">설정에서 목표 추가</button></p>
+    </section>
+
+    <!-- 주요사건 -->
+    <section class="card">
+      <div class="card__head">
+        <h2>주요사건 <span class="req">필수</span></h2>
+      </div>
+      <label class="sr-only" for="fEvent">주요사건</label>
+      <textarea id="fEvent" maxlength="2000" placeholder="오늘 있었던 일을 적어 주세요. (꼭 적어야 저장됩니다)"></textarea>
+      <p class="field-error" id="fEventErr" hidden>주요사건을 꼭 적어 주세요.</p>
+      <div class="sub-label">태그 (여러 개 선택)</div>
+      <div class="chips cols-3" id="tagChips"></div>
+      <div class="inline-add" id="tagAddRow" hidden>
+        <label class="sr-only" for="tagAddInput">새 태그</label>
+        <input type="text" id="tagAddInput" maxlength="16" placeholder="새 태그 (예: 수행회)" autocomplete="off">
+        <button type="button" class="btn" id="tagAddConfirm">추가</button>
+      </div>
+      <button type="button" class="btn ghost sm" id="tagAddBtn">＋ 태그 추가</button>
+    </section>
+
+    <!-- 기분·컨디션 -->
+    <section class="card">
+      <h2>기분·컨디션</h2>
+      <div class="sub-label">기분 (하나 선택)</div>
+      <div class="chips cols-3" id="moodChips" role="group" aria-label="기분">
+        <button type="button" class="chip" data-mood="평온" aria-pressed="false">평온</button>
+        <button type="button" class="chip" data-mood="기쁨" aria-pressed="false">기쁨</button>
+        <button type="button" class="chip" data-mood="산만" aria-pressed="false">산만</button>
+        <button type="button" class="chip" data-mood="졸림" aria-pressed="false">졸림</button>
+        <button type="button" class="chip" data-mood="불안" aria-pressed="false">불안</button>
+        <button type="button" class="chip" data-mood="짜증" aria-pressed="false">짜증</button>
+      </div>
+      <div class="sub-label">컨디션 (하나 선택)</div>
+      <div class="chips cols-4" id="condChips" role="group" aria-label="컨디션">
+        <button type="button" class="chip" data-cond="좋음" aria-pressed="false">좋음</button>
+        <button type="button" class="chip" data-cond="보통" aria-pressed="false">보통</button>
+        <button type="button" class="chip" data-cond="피곤" aria-pressed="false">피곤</button>
+        <button type="button" class="chip" data-cond="아픔" aria-pressed="false">아픔</button>
+      </div>
+    </section>
+
+    <!-- 통증·약 -->
+    <section class="card">
+      <h2>통증·약</h2>
+      <div class="sub-label">통증 부위 (여러 개 선택)</div>
+      <div class="chips cols-3" id="painChips"></div>
+      <label class="sr-only" for="painOther">그 밖의 부위</label>
+      <input type="text" id="painOther" maxlength="20" placeholder="그 밖의 부위 직접 입력 (선택)" autocomplete="off">
+      <div class="sub-label">통증 강도</div>
+      <div class="chips cols-4" id="painLevelChips" role="group" aria-label="통증 강도">
+        <button type="button" class="chip" data-level="0" aria-pressed="true">0 없음</button>
+        <button type="button" class="chip" data-level="1" aria-pressed="false">1 약함</button>
+        <button type="button" class="chip" data-level="2" aria-pressed="false">2 중간</button>
+        <button type="button" class="chip" data-level="3" aria-pressed="false">3 심함</button>
+      </div>
+      <label class="check-row" for="medTaken">
+        <input type="checkbox" id="medTaken">
+        <span>약을 먹었습니다</span>
+      </label>
+      <label class="sr-only" for="medMemo">약 메모</label>
+      <input type="text" id="medMemo" maxlength="300" placeholder="약 이름 등 (선택)" autocomplete="off">
+    </section>
+
+    <!-- 수면·카페인 -->
+    <section class="card">
+      <h2>수면·카페인</h2>
+      <div class="two-col">
+        <div>
+          <label class="sub-label" for="sleepHours">수면 (시간)</label>
+          <input type="number" id="sleepHours" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 6.5">
+        </div>
+        <div>
+          <div class="sub-label" id="caffLabel">카페인 (잔)</div>
+          <div class="stepper" role="group" aria-labelledby="caffLabel">
+            <button type="button" class="step-btn" id="caffMinus" aria-label="한 잔 줄이기">−</button>
+            <output class="stepper__val" id="caffVal">0잔</output>
+            <button type="button" class="step-btn" id="caffPlus" aria-label="한 잔 늘리기">＋</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 시간대·장소 -->
+    <section class="card">
+      <h2>시간대·장소</h2>
+      <div class="sub-label">시간대 (여러 개 선택)</div>
+      <div class="chips cols-5" id="timeChips" role="group" aria-label="시간대">
+        <button type="button" class="chip" data-time="새벽" aria-pressed="false">새벽</button>
+        <button type="button" class="chip" data-time="오전" aria-pressed="false">오전</button>
+        <button type="button" class="chip" data-time="오후" aria-pressed="false">오후</button>
+        <button type="button" class="chip" data-time="저녁" aria-pressed="false">저녁</button>
+        <button type="button" class="chip" data-time="밤" aria-pressed="false">밤</button>
+      </div>
+      <div class="sub-label">장소 (하나 선택)</div>
+      <div class="chips cols-4" id="placeChips" role="group" aria-label="장소">
+        <button type="button" class="chip" data-place="선원" aria-pressed="false">선원</button>
+        <button type="button" class="chip" data-place="집" aria-pressed="false">집</button>
+        <button type="button" class="chip" data-place="이동" aria-pressed="false">이동</button>
+        <button type="button" class="chip" data-place="기타" aria-pressed="false">기타</button>
+      </div>
+      <div id="placeOtherWrap" hidden>
+        <label class="sr-only" for="placeOther">장소 직접 입력</label>
+        <input type="text" id="placeOther" maxlength="40" placeholder="장소를 직접 적어 주세요 (예: 절)" autocomplete="off">
+      </div>
+    </section>
+
+    <!-- 저장 -->
+    <section class="save-box">
+      <p class="save-state" id="saveState">아직 저장하지 않았습니다.</p>
+      <button type="button" class="btn primary block big" id="saveBtn">저장</button>
+      <button type="button" class="btn danger block" id="deleteDayBtn" hidden>이 기록 삭제</button>
+    </section>
+  </section>
+
+  <!-- ======================= 기록 ======================= -->
+  <section class="view" id="view-records" aria-label="기록 목록" hidden>
+    <h2 class="view-title">기록</h2>
+    <div class="monthbar">
+      <button type="button" class="btn icon-btn" id="recPrev" aria-label="이전 달">‹</button>
+      <div class="monthbar__label" id="recMonthLabel">–</div>
+      <button type="button" class="btn icon-btn" id="recNext" aria-label="다음 달">›</button>
+    </div>
+    <p class="rec-summary" id="recSummary"></p>
+    <div id="recList" class="rec-list"></div>
+  </section>
+
+  <!-- ======================= 분석 ======================= -->
+  <section class="view" id="view-analysis" aria-label="분석" hidden>
+    <h2 class="view-title">분석</h2>
+    <p class="hint" id="anHint"></p>
+    <div id="anMonth"></div>
+    <section class="card" id="anFactors" aria-label="영향 큰 요인"></section>
+    <section class="card" id="anTrend"></section>
+    <div id="anGroups"></div>
+    <section class="card" id="anCorr" aria-label="숫자 항목 상관관계"></section>
+    <section class="card" id="anLow" aria-label="달성률 낮은 날"></section>
+  </section>
+
+  <!-- ======================= 설정 ======================= -->
+  <section class="view" id="view-settings" aria-label="설정" hidden>
+    <h2 class="view-title">설정</h2>
+
+    <section class="card" id="goalMgr">
+      <h2>수행 목표</h2>
+      <div id="goalList" class="goal-mgr-list"></div>
+      <button type="button" class="btn primary block" id="addGoalBtn">＋ 목표 추가</button>
+    </section>
+
+    <section class="card" id="backupCard">
+      <h2>자료 백업</h2>
+      <p class="hint">기록을 JSON 파일 하나로 내려받거나, 내려받은 파일로 되돌립니다. 가져오면 지금 기록을 모두 바꿉니다.</p>
+      <div class="btn-row">
+        <button type="button" class="btn" id="exportBtn">JSON 내보내기</button>
+        <button type="button" class="btn" id="importBtn">JSON 가져오기</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>글씨 크기</h2>
+      <div class="seg3" id="fsGroup" role="group" aria-label="글씨 크기">
+        <button type="button" class="seg-btn" data-fs="100" aria-pressed="true">보통</button>
+        <button type="button" class="seg-btn" data-fs="125" aria-pressed="false">크게</button>
+        <button type="button" class="seg-btn" data-fs="150" aria-pressed="false">아주 크게</button>
+      </div>
+    </section>
+
+    <section class="card" id="codeCard">
+      <h2>접속 코드</h2>
+      <div id="codeBody"></div>
+    </section>
+
+    <section class="card" id="demoCard" hidden>
+      <h2>데모 자료</h2>
+      <p class="hint">지금은 이 브라우저에만 저장하는 데모 모드입니다. 아래 단추는 이 기기의 데모 자료에만 적용됩니다.</p>
+      <div class="btn-row">
+        <button type="button" class="btn" id="demoResetBtn">데모 자료 되돌리기</button>
+        <button type="button" class="btn danger" id="demoClearBtn">데모 기록 비우기</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>앱 정보</h2>
+      <p class="hint" id="aboutText"></p>
+    </section>
+  </section>
+
+  <footer class="site-foot">
+    <a href="https://bachteardc-rgb.github.io/hwaeom/" target="_blank" rel="noopener">화엄세계 — 복지계 DX·AX 경험 공유</a>
+  </footer>
+</main>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="주요 메뉴">
+  <button type="button" class="nav-btn" data-view="today" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>
+    <span>오늘</span>
+  </button>
+  <button type="button" class="nav-btn" data-view="records">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M9 9h6M9 13h6"/></svg>
+    <span>기록</span>
+  </button>
+  <button type="button" class="nav-btn" data-view="analysis">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20v-8M10 20V6M16 20v-5M21 20V11"/></svg>
+    <span>분석</span>
+  </button>
+  <button type="button" class="nav-btn" data-view="settings">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    <span>설정</span>
+  </button>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<!-- 목표 추가·수정 -->
+<div class="modal" id="modalGoal" hidden>
+  <div class="modal__backdrop" data-close="goal"></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="gmTitle">
+    <h2 id="gmTitle">목표 추가</h2>
+    <label class="sub-label" for="gmName">목표 이름</label>
+    <input type="text" id="gmName" maxlength="24" placeholder="예: 좌선" autocomplete="off">
+    <div class="two-col">
+      <div>
+        <label class="sub-label" for="gmUnit">단위</label>
+        <input type="text" id="gmUnit" maxlength="8" placeholder="분·회·권" autocomplete="off">
+      </div>
+      <div>
+        <label class="sub-label" for="gmTarget">목표값</label>
+        <input type="number" id="gmTarget" inputmode="decimal" min="0" step="any" placeholder="예: 30">
+      </div>
+    </div>
+    <div class="sub-label">기간</div>
+    <div class="seg2" id="gmTypeGroup" role="group" aria-label="기간 유형">
+      <button type="button" class="seg-btn" data-type="daily" aria-pressed="true">매일</button>
+      <button type="button" class="seg-btn" data-type="range" aria-pressed="false">기간 지정</button>
+    </div>
+    <div id="gmRangeWrap" hidden>
+      <div class="two-col">
+        <div>
+          <label class="sub-label" for="gmStart">시작일</label>
+          <input type="date" id="gmStart">
+        </div>
+        <div>
+          <label class="sub-label" for="gmEnd">종료일</label>
+          <input type="date" id="gmEnd">
+        </div>
+      </div>
+      <p class="hint">기간 내 총량이 목표값입니다. (예: 동안거 108배 · 기간 내 총 10,800회)</p>
+    </div>
+    <p class="field-error" id="gmError" hidden></p>
+    <div class="btn-row">
+      <button type="button" class="btn" id="gmCancel">취소</button>
+      <button type="button" class="btn primary" id="gmSave">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 접속 코드 변경 (Supabase 모드) -->
+<div class="modal" id="modalCode" hidden>
+  <div class="modal__backdrop" data-close="code"></div>
+  <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+    <h2 id="cmTitle">접속 코드 변경</h2>
+    <p class="hint">새 접속 코드를 정해 주세요. (공백 없이 4~32자)</p>
+    <label class="sub-label" for="cmNew">새 코드</label>
+    <input type="password" id="cmNew" maxlength="32" autocomplete="new-password">
+    <label class="sub-label" for="cmConfirm">새 코드 확인</label>
+    <input type="password" id="cmConfirm" maxlength="32" autocomplete="new-password">
+    <p class="field-error" id="cmError" hidden></p>
+    <div class="btn-row">
+      <button type="button" class="btn" id="cmCancel">취소</button>
+      <button type="button" class="btn primary" id="cmSave">변경</button>
+    </div>
+  </div>
+</div>
+
+<!-- 접속 코드 화면 (Supabase 모드, 코드를 정하거나 입력할 때) -->
+<div class="auth" id="authScreen" hidden>
+  <div class="auth__card">
+    <div class="auth__mark">수행기록</div>
+    <p class="auth__desc" id="authDesc">불러오는 중입니다…</p>
+    <div id="authFields" hidden>
+      <label class="sub-label" for="authCode" id="authCodeLabel">접속 코드</label>
+      <input type="password" id="authCode" maxlength="32" autocomplete="current-password" placeholder="접속 코드">
+      <div id="authConfirmWrap" hidden>
+        <label class="sub-label" for="authConfirm">코드 확인</label>
+        <input type="password" id="authConfirm" maxlength="32" autocomplete="new-password" placeholder="한 번 더 입력">
+      </div>
+      <p class="field-error" id="authErr" hidden></p>
+      <button type="button" class="btn primary block" id="authSubmit">들어가기</button>
+    </div>
+    <button type="button" class="btn block" id="authRetry" hidden>다시 시도</button>
+  </div>
+</div>
+
+<input type="file" id="importFile" accept="application/json,.json" hidden>
+
+<script src="config.js"></script>
+<script src="calc.js"></script>
+<script src="store.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

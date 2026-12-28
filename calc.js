@@ -1,0 +1,342 @@
+// 수행기록 — 날짜·달성률·분석 계산 (화면과 분리된 순수 함수 모음, 외부 라이브러리 없음)
+(function () {
+  'use strict';
+
+  // ---------- 날짜 도우미 ----------
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function toStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function parseDay(s) {
+    const p = String(s || '').split('-').map(Number);
+    return new Date(p[0] || 1970, (p[1] || 1) - 1, p[2] || 1);
+  }
+  function todayStr() { return toStr(new Date()); }
+  function addDays(s, n) { const d = parseDay(s); d.setDate(d.getDate() + n); return toStr(d); }
+  function diffDays(a, b) { return Math.round((parseDay(b) - parseDay(a)) / 86400000); }
+  function weekdayIdx(s) { return parseDay(s).getDay(); }
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+  function weekdayName(s) { return WD[weekdayIdx(s)]; }
+  function fmtKoreanDate(s) {
+    const d = parseDay(s);
+    return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일';
+  }
+  function fmtMD(s) { const d = parseDay(s); return (d.getMonth() + 1) + '.' + d.getDate(); }
+  function fmtMDD(s) { const d = parseDay(s); return d.getMonth() + 1 + '.' + d.getDate(); }
+
+  function num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
+
+  // ---------- 목표 ----------
+  function rangeDays(g) {
+    if (!g || g.period_type !== 'range' || !g.start_date || !g.end_date) return 1;
+    return Math.max(1, diffDays(g.start_date, g.end_date) + 1);
+  }
+  // 하루 기준 목표값: 매일 목표는 목표값 그대로, 기간 목표는 목표값 ÷ 기간 일수
+  function dayTarget(g) {
+    return g.period_type === 'range' ? num(g.target_value) / rangeDays(g) : num(g.target_value);
+  }
+  function appliesOn(g, day) {
+    if (g.period_type === 'range') return g.start_date <= day && day <= g.end_date;
+    return true;
+  }
+  function dayGoals(goals, day) {
+    return (goals || []).filter(function (g) { return g.active && appliesOn(g, day); });
+  }
+  function goalValue(entry, goalId) {
+    return entry && entry.values && entry.values[goalId] != null ? num(entry.values[goalId]) : 0;
+  }
+  // 그날 그 목표의 달성률(0~100, 100 에서 자름)
+  function goalRateOn(entry, g) {
+    if (!entry) return 0;
+    const t = dayTarget(g);
+    if (!(t > 0)) return 0;
+    return Math.max(0, Math.min(100, goalValue(entry, g.id) / t * 100));
+  }
+  // 그날의 달성률 = 그날 적용되는(활성) 목표들의 달성률 평균. 적용 목표가 없으면 null
+  function dayRate(goals, entry) {
+    if (!entry) return null;
+    const gs = dayGoals(goals, entry.day);
+    if (!gs.length) return null;
+    let s = 0;
+    gs.forEach(function (g) { s += goalRateOn(entry, g); });
+    return s / gs.length;
+  }
+  // 연속 달성(매일 목표만): 오늘 달성했으면 오늘부터, 아직 기록 전이면 어제부터 거슬러 센다.
+  function streak(goal, daysMap, today) {
+    if (!goal || goal.period_type !== 'daily') return null;
+    function hit(d) { const e = daysMap[d]; return !!e && goalValue(e, goal.id) >= num(goal.target_value); }
+    if (daysMap[today] && !hit(today)) return 0;
+    let d = hit(today) ? today : addDays(today, -1);
+    let n = 0;
+    while (hit(d) && n < 4000) { n++; d = addDays(d, -1); }
+    return n;
+  }
+
+  // ---------- 월·기간 ----------
+  function entriesInMonth(daysMap, ym) {
+    return Object.keys(daysMap).filter(function (d) { return d.slice(0, 7) === ym; }).sort()
+      .map(function (d) { return daysMap[d]; });
+  }
+  function monthGoalStats(goal, daysMap, ym) {
+    const list = entriesInMonth(daysMap, ym).filter(function (e) { return appliesOn(goal, e.day); });
+    const t = dayTarget(goal);
+    let sum = 0, rateSum = 0, achieved = 0;
+    list.forEach(function (e) {
+      const v = goalValue(e, goal.id);
+      sum += v;
+      rateSum += Math.max(0, Math.min(100, t > 0 ? v / t * 100 : 0));
+      if (v >= t) achieved++;
+    });
+    return { n: list.length, sum: sum, targetSum: list.length * t, rate: list.length ? rateSum / list.length : null, achieved: achieved };
+  }
+  function monthOverall(goals, daysMap, ym) {
+    const list = entriesInMonth(daysMap, ym);
+    let s = 0, n = 0;
+    list.forEach(function (e) { const r = dayRate(goals, e); if (r != null) { s += r; n++; } });
+    return { days: list.length, n: n, rate: n ? s / n : null };
+  }
+  function rangeProgress(goal, daysMap, today) {
+    const total = rangeDays(goal);
+    const start = goal.start_date, end = goal.end_date;
+    let sum = 0;
+    Object.keys(daysMap).forEach(function (d) {
+      if (d >= start && d <= end) sum += goalValue(daysMap[d], goal.id);
+    });
+    const elapsed = Math.max(0, Math.min(total, diffDays(start, today) + 1));
+    const remaining = Math.max(0, diffDays(today, end));
+    const pct = num(goal.target_value) > 0 ? sum / num(goal.target_value) * 100 : 0;
+    const paceTarget = num(goal.target_value) * (elapsed / total);
+    return {
+      total: total, elapsed: elapsed, remaining: remaining, sum: sum, pct: pct,
+      paceTarget: paceTarget, pacePct: paceTarget > 0 ? sum / paceTarget * 100 : 0,
+      before: today < start, finished: today > end
+    };
+  }
+  function recentSeries(goals, daysMap, endDay, count) {
+    const out = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const d = addDays(endDay, -i);
+      const e = daysMap[d] || null;
+      out.push({ day: d, entry: e, rate: e ? dayRate(goals, e) : null });
+    }
+    return out;
+  }
+
+  // ---------- 묶음별 분석 ----------
+  // classify(entry) → 키 배열(한 날이 여러 묶음에 들어갈 수 있음. []면 제외)
+  function groupStats(entries, goals, classify, orderKeys) {
+    const acc = {};
+    (orderKeys || []).forEach(function (k) { acc[k] = { key: k, n: 0, sum: 0 }; });
+    entries.forEach(function (e) {
+      const r = dayRate(goals, e);
+      if (r == null) return;
+      const keys = classify(e) || [];
+      const seen = {};
+      keys.forEach(function (k) {
+        if (!k || seen[k]) return;
+        seen[k] = true;
+        if (!acc[k]) acc[k] = { key: k, n: 0, sum: 0 };
+        acc[k].n++; acc[k].sum += r;
+      });
+    });
+    let arr;
+    if (orderKeys) {
+      // 정해진 순서 먼저, 그 밖의 직접 입력값(예: 장소 '절')은 표본 많은 순으로 뒤에 붙인다
+      const extras = Object.keys(acc).filter(function (k) { return orderKeys.indexOf(k) < 0; })
+        .map(function (k) { return acc[k]; })
+        .sort(function (a, b) { return b.n - a.n || (a.key < b.key ? -1 : 1); });
+      arr = orderKeys.map(function (k) { return acc[k]; }).concat(extras);
+    } else {
+      arr = Object.keys(acc).map(function (k) { return acc[k]; });
+      arr.sort(function (a, b) { return b.n - a.n || (a.key < b.key ? -1 : 1); });
+    }
+    return arr.map(function (a) { return { key: a.key, n: a.n, rate: a.n ? a.sum / a.n : null }; });
+  }
+
+  const WEEK_ORDER = ['월', '화', '수', '목', '금', '토', '일'];
+  const TIME_ORDER = ['새벽', '오전', '오후', '저녁', '밤'];
+  const WEATHER_ORDER = ['맑음', '흐림', '비', '눈', '미확인'];
+  const DUST_ORDER = ['좋음·보통', '나쁨'];
+  const SLEEP_ORDER = ['6시간 미만', '6~7시간', '7시간 이상'];
+  const CAFFEINE_ORDER = ['0잔', '1잔', '2잔 이상'];
+  const MOODS = ['평온', '기쁨', '산만', '졸림', '불안', '짜증'];
+  const CONDITIONS = ['좋음', '보통', '피곤', '아픔'];
+  const PLACE_ORDER = ['선원', '집', '이동', '기타'];
+  const PAIN_LABELS = ['0 없음', '1 약함', '2 중간', '3 심함'];
+  const PAIN_ORDER = PAIN_LABELS.slice();
+  const MED_ORDER = ['복용함', '복용 안 함'];
+  const TEMP_ORDER = ['영하', '0~10℃', '10~20℃', '20℃ 이상'];
+
+  function wdKey(e) { return [weekdayName(e.day)]; }
+  function timeKey(e) { return Array.isArray(e.times) ? e.times : []; }
+  function weatherKey(e) { const w = e.weather || {}; return [w.ok && w.cat ? w.cat : '미확인']; }
+  function dustKey(e) {
+    const w = e.weather || {};
+    if (!w.ok) return [];
+    const has = w.pm10 != null || w.pm25 != null;
+    if (!has) return [];
+    const bad = (w.pm10 != null && num(w.pm10) > 80) || (w.pm25 != null && num(w.pm25) > 35);
+    return [bad ? '나쁨' : '좋음·보통'];
+  }
+  function sleepKey(e) {
+    if (e.sleep_hours == null || e.sleep_hours === '') return [];
+    const h = num(e.sleep_hours);
+    if (h < 6) return ['6시간 미만'];
+    if (h < 7) return ['6~7시간'];
+    return ['7시간 이상'];
+  }
+  function caffeineKey(e) {
+    if (e.caffeine_cups == null || e.caffeine_cups === '') return [];
+    const c = num(e.caffeine_cups);
+    if (c < 1) return ['0잔'];
+    if (c < 2) return ['1잔'];
+    return ['2잔 이상'];
+  }
+  function moodKey(e) { return e.mood ? [e.mood] : []; }
+  function conditionKey(e) { return e.condition ? [e.condition] : []; }
+  function tagKey(e) { return Array.isArray(e.event_tags) ? e.event_tags : []; }
+  function placeKey(e) { const p = String(e.place == null ? '' : e.place).trim(); return p ? [p] : []; }
+  function painKey(e) {
+    if (e.pain_level == null || e.pain_level === '') return [];
+    const lv = Math.round(Number(e.pain_level));
+    if (!(lv >= 0 && lv <= 3)) return [];
+    return [PAIN_LABELS[lv]];
+  }
+  function medKey(e) {
+    if (e.med_taken === true) return ['복용함'];
+    if (e.med_taken === false) return ['복용 안 함'];
+    return [];
+  }
+  function tempKey(e) {
+    const w = e.weather || {};
+    if (!w.ok || w.temp == null || w.temp === '') return [];
+    const t = Number(w.temp);
+    if (!isFinite(t)) return [];
+    if (t < 0) return ['영하'];
+    if (t < 10) return ['0~10℃'];
+    if (t < 20) return ['10~20℃'];
+    return ['20℃ 이상'];
+  }
+
+  // ---------- 영향 큰 요인 (13개 조건 묶음의 최고−최저 격차) ----------
+  function factorDefs() {
+    return [
+      { id: 'weekday', title: '요일', classify: wdKey, order: WEEK_ORDER },
+      { id: 'time', title: '시간대', classify: timeKey, order: TIME_ORDER },
+      { id: 'weather', title: '날씨', classify: weatherKey, order: WEATHER_ORDER },
+      { id: 'dust', title: '미세먼지', classify: dustKey, order: DUST_ORDER },
+      { id: 'sleep', title: '수면 시간', classify: sleepKey, order: SLEEP_ORDER },
+      { id: 'caffeine', title: '카페인', classify: caffeineKey, order: CAFFEINE_ORDER },
+      { id: 'mood', title: '기분', classify: moodKey, order: MOODS },
+      { id: 'condition', title: '컨디션', classify: conditionKey, order: CONDITIONS },
+      { id: 'tag', title: '사건 태그', classify: tagKey, order: null },
+      { id: 'place', title: '장소', classify: placeKey, order: PLACE_ORDER },
+      { id: 'temp', title: '기온 구간', classify: tempKey, order: TEMP_ORDER },
+      { id: 'pain', title: '통증 강도', classify: painKey, order: PAIN_ORDER },
+      { id: 'med', title: '약 복용', classify: medKey, order: MED_ORDER }
+    ];
+  }
+  // 하위 그룹이 minN일 이상인 묶음 중 최고 평균 − 최저 평균 격차가 큰 순서로 상위 limit개
+  function topFactors(entries, goals, minN, limit) {
+    const min = minN == null ? 5 : minN;
+    const lim = limit == null ? 3 : limit;
+    const out = [];
+    factorDefs().forEach(function (f) {
+      const stats = groupStats(entries, goals, f.classify, f.order).filter(function (s) {
+        return s.n >= min && s.rate != null;
+      });
+      if (stats.length < 2) return;
+      let hi = stats[0], lo = stats[0];
+      stats.forEach(function (s) {
+        if (s.rate > hi.rate) hi = s;
+        if (s.rate < lo.rate) lo = s;
+      });
+      out.push({ id: f.id, title: f.title, hi: hi, lo: lo, gap: hi.rate - lo.rate });
+    });
+    out.sort(function (a, b) { return b.gap - a.gap; });
+    return out.slice(0, lim);
+  }
+
+  // ---------- 숫자 항목 상관관계 (피어슨 r) ----------
+  function pearson(pairs) {
+    const n = pairs.length;
+    if (n < 3) return null;
+    let sx = 0, sy = 0;
+    pairs.forEach(function (p) { sx += p[0]; sy += p[1]; });
+    const mx = sx / n, my = sy / n;
+    let sxx = 0, syy = 0, sxy = 0;
+    pairs.forEach(function (p) {
+      const dx = p[0] - mx, dy = p[1] - my;
+      sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+    });
+    const den = Math.sqrt(sxx * syy);
+    if (!(den > 0)) return null;
+    const r = sxy / den;
+    return Math.max(-1, Math.min(1, r));
+  }
+  function corrLabel(r) {
+    if (r == null) return '값이 모두 같아 계산할 수 없음';
+    const a = Math.abs(r);
+    if (a < 0.2) return '거의 없음';
+    const dir = r > 0 ? '양' : '음';
+    if (a >= 0.5) return '뚜렷한 ' + dir + '의 관계';
+    return '약한 ' + dir + '의 관계';
+  }
+  const CORR_DEFS = [
+    { id: 'sleep', label: '수면 시간', get: function (e) { return e.sleep_hours; } },
+    { id: 'caffeine', label: '카페인(잔)', get: function (e) { return e.caffeine_cups; } },
+    { id: 'temp', label: '기온(℃)', get: function (e) { const w = e.weather || {}; return (w.ok && w.temp != null) ? w.temp : null; } },
+    { id: 'humidity', label: '습도(%)', get: function (e) { const w = e.weather || {}; return (w.ok && w.humidity != null) ? w.humidity : null; } },
+    { id: 'pm25', label: '미세먼지(PM2.5)', get: function (e) { const w = e.weather || {}; return (w.ok && w.pm25 != null) ? w.pm25 : null; } },
+    { id: 'pain', label: '통증 강도(0~3)', get: function (e) { return (e.pain_level != null && e.pain_level !== '') ? e.pain_level : null; } }
+  ];
+  function correlations(entries, goals, minN) {
+    const min = minN == null ? 7 : minN;
+    return CORR_DEFS.map(function (d) {
+      const pairs = [];
+      entries.forEach(function (e) {
+        const rate = dayRate(goals, e);
+        if (rate == null) return;
+        const v = d.get(e);
+        if (v == null || v === '') return;
+        const x = Number(v);
+        if (!isFinite(x)) return;
+        pairs.push([x, rate]);
+      });
+      const n = pairs.length;
+      if (n < min) return { id: d.id, label: d.label, n: n, r: null, text: '표본 부족 (n=' + n + ')', enough: false };
+      const r = pearson(pairs);
+      return { id: d.id, label: d.label, n: n, r: r, text: corrLabel(r), enough: true };
+    });
+  }
+
+  // ---------- 달성률 낮은 날 ----------
+  function lowestDays(entries, goals, count) {
+    const lim = count == null ? 5 : count;
+    const list = [];
+    entries.forEach(function (e) {
+      const rate = dayRate(goals, e);
+      if (rate == null) return;
+      list.push({ day: e.day, rate: rate, main_event: e.main_event || '', event_tags: Array.isArray(e.event_tags) ? e.event_tags : [] });
+    });
+    list.sort(function (a, b) { return a.rate - b.rate || (a.day < b.day ? -1 : 1); });
+    return list.slice(0, lim);
+  }
+
+  window.Calc = {
+    pad: pad, toStr: toStr, parseDay: parseDay, todayStr: todayStr, addDays: addDays, diffDays: diffDays,
+    weekdayIdx: weekdayIdx, weekdayName: weekdayName, fmtKoreanDate: fmtKoreanDate, fmtMD: fmtMD, fmtMDD: fmtMDD,
+    num: num,
+    rangeDays: rangeDays, dayTarget: dayTarget, appliesOn: appliesOn, dayGoals: dayGoals,
+    goalValue: goalValue, goalRateOn: goalRateOn, dayRate: dayRate, streak: streak,
+    entriesInMonth: entriesInMonth, monthGoalStats: monthGoalStats, monthOverall: monthOverall,
+    rangeProgress: rangeProgress, recentSeries: recentSeries, groupStats: groupStats,
+    WEEK_ORDER: WEEK_ORDER, TIME_ORDER: TIME_ORDER, WEATHER_ORDER: WEATHER_ORDER, DUST_ORDER: DUST_ORDER,
+    SLEEP_ORDER: SLEEP_ORDER, CAFFEINE_ORDER: CAFFEINE_ORDER, MOODS: MOODS, CONDITIONS: CONDITIONS,
+    wdKey: wdKey, timeKey: timeKey, weatherKey: weatherKey, dustKey: dustKey,
+    sleepKey: sleepKey, caffeineKey: caffeineKey, moodKey: moodKey, conditionKey: conditionKey, tagKey: tagKey,
+    PLACE_ORDER: PLACE_ORDER, PAIN_ORDER: PAIN_ORDER, MED_ORDER: MED_ORDER, TEMP_ORDER: TEMP_ORDER,
+    placeKey: placeKey, painKey: painKey, medKey: medKey, tempKey: tempKey,
+    factorDefs: factorDefs, topFactors: topFactors,
+    pearson: pearson, corrLabel: corrLabel, CORR_DEFS: CORR_DEFS, correlations: correlations,
+    lowestDays: lowestDays
+  };
+})();
