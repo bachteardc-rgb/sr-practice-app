@@ -19,6 +19,7 @@
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
 | `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v2`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
+| `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
 ## 로컬에서 열어 보기
 
@@ -95,7 +96,14 @@ python3 -m http.server 8123
 - 반복 실행 안전(`create table if not exists`, `create or replace function`, 설정 행 `on conflict do nothing`). 초기 데이터 시드 없음.
 
 ### Supabase 연결 상태
-- SQL 적용 완료(2026-12-28): `sr_settings`·`sr_goals`·`sr_days`·`sr_logs` 4개 표, RLS ON, `sr_api` 함수 생성, `sr_settings.code_hash` 비어 있음(`configured:false`).
+- SQL 적용 완료(2026-12-28, `schema.sql` sha256 `84d4d7d2…f2b6cf5` 그대로 실행 → Success).
+- 확인 결과 (`supabase/verify.sql` 결과를 `work/sr-practice-app-qa/supabase_verify_after.csv`에 보관):
+  - `sr_settings`·`sr_goals`·`sr_days`·`sr_logs` 4개 표 모두 `relrowsecurity = true`(RLS ON) · `sr_goals/sr_days/sr_logs` 행 수 0/0/0.
+  - `sr_settings` 1행, `configured_rows=0` → `code_hash`가 비어 있음(`configured:false`).
+  - `sr_api`: `anon=true`, `auth=true`, 인자 `p_code text, p_action text, p_payload jsonb`.
+  - REST 확인: `POST /rest/v1/rpc/sr_api {p_action:'status'}` → `200 {ok:true, configured:false}`, `verify`(코드 없음) → `{ok:false, code:'NOT_SET'}`.
+  - 직접 접근 차단: `GET /rest/v1/sr_days·sr_settings·sr_goals·sr_logs` 모두 `401 permission denied`, 내부 함수 `POST /rest/v1/rpc/sr_do_load` → `401`.
+  - 기존 표 무변경: `bea_*` 8개·`teh_*` 8개 표의 정확한 행 수가 적용 전과 모두 일치(예: `bea_applications` 13, `bea_educations` 1, `teh_events` 4, `teh_apps` 20).
 - `config.js`에 URL·publishable 키 반영 완료. 앱 첫 화면에서 **사용자가 직접 개인 접속 코드를 정하면**(`bootstrap`) 끝. 다른 기기에서는 같은 코드로 들어갑니다. 코드는 기기 `localStorage`(`sr_code`)에 기억됩니다.
 
 ## 날씨 · 위치
@@ -140,11 +148,13 @@ python3 -m http.server 8123
 | `e2e_360.py` | 360×800 레이아웃 3단 글씨 크기 점검, 위치 권한 거부 → 수동 위치 대체 흐름 |
 | `e2e_cloud_mock.py` | Supabase 모드를 가짜 `sr_api` 응답으로 점검 (실제 Supabase에는 아무것도 보내지 않음) |
 | `make_green_shots.py` | 연한 초록 톤 최종 스크린샷(`browser/sr-green-*.png`) 캡처 |
+| `live_check.py` | GitHub Pages 라이브 첫 화면·리소스 200·`status` RPC만 호출·`sr-green-live-setup.png` 캡처 (쓰기 요청 없음) |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.
 - `e2e_360.py` — 100/125/150% × 4탭 + 목표 모달 모두 넘침·잘림 0, 위치 거부→수동 위치(종로구) 저장 확인.
 - `e2e_cloud_mock.py` — 설정(bootstrap)·로그인·틀린 코드·목표·기록 저장·새로고침 자동 로그인·코드 변경, 모든 요청이 `sr_api` 단일 RPC + publishable 키 헤더임을 확인.
+- `live_check.py` — 라이브 `?v=1` 14개 항목 통과: 첫 화면 「처음입니다 · 접속 코드 정하기」, `theme-color` `#F2F6F2`·`--accent` `#2E6A4E`, 새 분석 컨테이너 3개 존재, 로컬 리소스 모두 200, Supabase에는 `status` RPC 1회(`p_code` 빈 값)만 전송, 콘솔 오류 0, 실패 요청 0.
 - `privacy_check.py --dirs work/sr-practice-app` → 0건.
 - 스크린샷: `browser/sr-green-*.png`(오늘·분석 상단·조건별+상관관계+낮은 날·기록·설정·클라우드 첫 화면) 및 `browser/sr-01~19-*.png`, `browser/sr-green-live-setup.png`(라이브 첫 화면).
 
