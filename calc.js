@@ -159,7 +159,7 @@
   const CAFFEINE_ORDER = ['0잔', '1잔', '2잔 이상'];
   const MOODS = ['평온', '기쁨', '산만', '졸림', '불안', '짜증'];
   const CONDITIONS = ['좋음', '보통', '피곤', '아픔'];
-  const PLACE_ORDER = ['선원', '집', '이동', '기타'];
+  const PLACE_ORDER = ['나란다', '복지관', '이동', '기타'];
   const PAIN_LABELS = ['0 없음', '1 약함', '2 중간', '3 심함'];
   const PAIN_ORDER = PAIN_LABELS.slice();
   const MED_ORDER = ['복용함', '복용 안 함'];
