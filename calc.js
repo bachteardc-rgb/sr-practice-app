@@ -164,6 +164,9 @@
   const PAIN_ORDER = PAIN_LABELS.slice();
   const MED_ORDER = ['복용함', '복용 안 함'];
   const TEMP_ORDER = ['영하', '0~10℃', '10~20℃', '20℃ 이상'];
+  const CYCLE_ORDER = ['주기 중', '주기 전 7일', '평소'];
+  const SWELL_LABELS = ['0 없음', '1 약간', '2 중간', '3 심함'];
+  const SWELL_ORDER = SWELL_LABELS.slice();
 
   function wdKey(e) { return [weekdayName(e.day)]; }
   function timeKey(e) { return Array.isArray(e.times) ? e.times : []; }
@@ -216,7 +219,167 @@
     return ['20℃ 이상'];
   }
 
-  // ---------- 영향 큰 요인 (13개 조건 묶음의 최고−최저 격차) ----------
+  // ---------- 주기(주기 중·주기 전 7일·평소) · 붓기 정도 계산 ----------
+  function normCycleDays(cycleDays) {
+    const seen = {};
+    const out = [];
+    let arr = [];
+    if (Array.isArray(cycleDays)) arr = cycleDays;
+    else if (cycleDays && typeof cycleDays === 'object') {
+      arr = Object.keys(cycleDays).filter(function (k) { return cycleDays[k]; });
+    }
+    arr.forEach(function (d) {
+      const s = typeof d === 'string' ? d : '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s) && !seen[s]) { seen[s] = true; out.push(s); }
+    });
+    out.sort();
+    return out;
+  }
+  function mean(list) {
+    if (!list.length) return null;
+    let s = 0;
+    list.forEach(function (v) { s += v; });
+    return s / list.length;
+  }
+  function round1(v) { return Math.round(v * 10) / 10; }
+  // 날짜 목록을 붙어 있는 날끼리 묶어 회차(run)로 만든다.
+  function cycleRuns(cycleDays) {
+    const days = normCycleDays(cycleDays);
+    const runs = [];
+    days.forEach(function (d) {
+      const last = runs[runs.length - 1];
+      if (last && diffDays(last.end, d) === 1) {
+        last.end = d;
+        last.len = diffDays(last.start, d) + 1;
+      } else {
+        runs.push({ start: d, end: d, len: 1 });
+      }
+    });
+    return runs;
+  }
+  // 주기 요약: 회차 목록·평균 주기·평균 기간·다음 예상 기간·D-day/경과 일수·예상 날짜 집합
+  function cycleSummary(cycleDays, today) {
+    const days = normCycleDays(cycleDays);
+    const runs = cycleRuns(days);
+    const t = today || todayStr();
+    const gaps = [];
+    for (let i = 1; i < runs.length; i++) {
+      const g = diffDays(runs[i - 1].start, runs[i].start);
+      if (g >= 10 && g <= 90) gaps.push(g);
+    }
+    const avgCycleExact = gaps.length ? mean(gaps) : null;
+    const avgCycle = avgCycleExact == null ? null : Math.round(avgCycleExact);
+    const avgLenExact = runs.length ? mean(runs.map(function (r) { return r.len; })) : null;
+    const avgLen = avgLenExact == null ? null : Math.max(1, Math.round(avgLenExact));
+    const predictedSet = {};
+    let nextStart = null, nextEnd = null, daysUntilNext = null, overdueDays = 0, inWindow = false;
+    if (avgCycle != null && runs.length) {
+      const lastRun = runs[runs.length - 1];
+      let ws = addDays(lastRun.start, avgCycle);
+      let we = addDays(ws, avgLen - 1);
+      const over = diffDays(ws, t);
+      if (t > we && over >= 1 && over <= 14) {
+        // 예상일이 조금 지났으면 예상 기간을 그대로 두고 경과 일수로 알린다
+        overdueDays = over;
+      } else {
+        let guard = 0;
+        while (t > we && guard < 60) {
+          ws = addDays(ws, avgCycle);
+          we = addDays(ws, avgLen - 1);
+          guard++;
+        }
+      }
+      nextStart = ws;
+      nextEnd = we;
+      daysUntilNext = diffDays(t, ws);
+      inWindow = (t >= ws && t <= we);
+      for (let i = 0; i < avgLen; i++) predictedSet[addDays(ws, i)] = true;
+    }
+    return {
+      days: days, runs: runs, count: runs.length,
+      avgCycle: avgCycle, avgCycleExact: avgCycleExact,
+      avgLen: avgLen, avgLenExact: avgLenExact,
+      nextStart: nextStart, nextEnd: nextEnd,
+      daysUntilNext: daysUntilNext, overdueDays: overdueDays, inWindow: inWindow,
+      predictedSet: predictedSet
+    };
+  }
+  // 그 날이 속한 회차와 몇 일째인지
+  function activeRunOn(day, cycleDaysOrRuns) {
+    let runs;
+    if (Array.isArray(cycleDaysOrRuns) && cycleDaysOrRuns.length && cycleDaysOrRuns[0] && typeof cycleDaysOrRuns[0] === 'object') runs = cycleDaysOrRuns;
+    else if (cycleDaysOrRuns && Array.isArray(cycleDaysOrRuns.runs)) runs = cycleDaysOrRuns.runs;
+    else runs = cycleRuns(cycleDaysOrRuns);
+    for (let i = 0; i < runs.length; i++) {
+      const r = runs[i];
+      if (day >= r.start && day <= r.end) return { run: r, dayNum: diffDays(r.start, day) + 1 };
+    }
+    return null;
+  }
+  // 분석에서 쓰는 3단계 분류: 주기 중 / 주기 전 7일 / 평소 (주기 기록이 없으면 null)
+  function cycleStageOn(day, cycleDays, summary) {
+    const days = normCycleDays(cycleDays);
+    if (!days.length) return null;
+    if (days.indexOf(day) >= 0) return '주기 중';
+    const runs = (summary && Array.isArray(summary.runs)) ? summary.runs : cycleRuns(days);
+    function nearStart(st) { const d = diffDays(day, st); return d >= 1 && d <= 7; }
+    let pre = false;
+    runs.forEach(function (r) { if (nearStart(r.start)) pre = true; });
+    if (!pre && summary && summary.nextStart && nearStart(summary.nextStart)) pre = true;
+    if (pre) return '주기 전 7일';
+    return '평소';
+  }
+  function cycleKey(e) {
+    const s = e && e._cycle_stage;
+    return (s && CYCLE_ORDER.indexOf(s) >= 0) ? [s] : [];
+  }
+  function swellKey(e) {
+    if (!e || e._swelling_level == null || e._swelling_level === '') return [];
+    const lv = Math.round(Number(e._swelling_level));
+    if (!(lv >= 0 && lv <= 3)) return [];
+    return [SWELL_LABELS[lv]];
+  }
+  // 주기 3단계별 비교: 기록 일수·평균 달성률·평균 통증·평균 붓기·평균 수면·자주 나온 기분/컨디션
+  function cycleCompare(entries, goals) {
+    const list = Array.isArray(entries) ? entries : [];
+    function modeOf(vals) {
+      const counts = {}; let best = '', bestN = 0;
+      vals.forEach(function (v) {
+        const s = String(v == null ? '' : v).trim();
+        if (!s) return;
+        counts[s] = (counts[s] || 0) + 1;
+        if (counts[s] > bestN) { bestN = counts[s]; best = s; }
+      });
+      return best;
+    }
+    function avgNum(arr, get) {
+      const vals = [];
+      arr.forEach(function (e) {
+        const v = get(e);
+        if (v != null && v !== '' && isFinite(Number(v))) vals.push(Number(v));
+      });
+      const m = mean(vals);
+      return m == null ? null : round1(m);
+    }
+    return CYCLE_ORDER.map(function (stage) {
+      const inStage = list.filter(function (e) { return e && e._cycle_stage === stage; });
+      const rated = [];
+      inStage.forEach(function (e) { const r = dayRate(goals, e); if (r != null) rated.push(r); });
+      return {
+        key: stage,
+        n: rated.length,
+        total: inStage.length,
+        rate: rated.length ? mean(rated) : null,
+        avgPain: avgNum(inStage, function (e) { return e.pain_level; }),
+        avgSwell: avgNum(inStage, function (e) { return e._swelling_level; }),
+        avgSleep: avgNum(inStage, function (e) { return e.sleep_hours; }),
+        topMood: modeOf(inStage.map(function (e) { return e.mood; })),
+        topCond: modeOf(inStage.map(function (e) { return e.condition; }))
+      };
+    });
+  }
+
+  // ---------- 영향 큰 요인 (15개 조건 묶음의 최고−최저 격차) ----------
   function factorDefs() {
     return [
       { id: 'weekday', title: '요일', classify: wdKey, order: WEEK_ORDER },
@@ -231,7 +394,9 @@
       { id: 'place', title: '장소', classify: placeKey, order: PLACE_ORDER },
       { id: 'temp', title: '기온 구간', classify: tempKey, order: TEMP_ORDER },
       { id: 'pain', title: '통증 강도', classify: painKey, order: PAIN_ORDER },
-      { id: 'med', title: '약 복용', classify: medKey, order: MED_ORDER }
+      { id: 'med', title: '약 복용', classify: medKey, order: MED_ORDER },
+      { id: 'cycle', title: '주기', classify: cycleKey, order: CYCLE_ORDER },
+      { id: 'swelling', title: '붓기 정도', classify: swellKey, order: SWELL_ORDER }
     ];
   }
   // 하위 그룹이 minN일 이상인 묶음 중 최고 평균 − 최저 평균 격차가 큰 순서로 상위 limit개
@@ -286,7 +451,8 @@
     { id: 'temp', label: '기온(℃)', get: function (e) { const w = e.weather || {}; return (w.ok && w.temp != null) ? w.temp : null; } },
     { id: 'humidity', label: '습도(%)', get: function (e) { const w = e.weather || {}; return (w.ok && w.humidity != null) ? w.humidity : null; } },
     { id: 'pm25', label: '미세먼지(PM2.5)', get: function (e) { const w = e.weather || {}; return (w.ok && w.pm25 != null) ? w.pm25 : null; } },
-    { id: 'pain', label: '통증 강도(0~3)', get: function (e) { return (e.pain_level != null && e.pain_level !== '') ? e.pain_level : null; } }
+    { id: 'pain', label: '통증 강도(0~3)', get: function (e) { return (e.pain_level != null && e.pain_level !== '') ? e.pain_level : null; } },
+    { id: 'swelling', label: '붓기 정도(0~3)', get: function (e) { return (e && e._swelling_level != null && e._swelling_level !== '') ? e._swelling_level : null; } }
   ];
   function correlations(entries, goals, minN) {
     const min = minN == null ? 7 : minN;
@@ -337,6 +503,10 @@
     placeKey: placeKey, painKey: painKey, medKey: medKey, tempKey: tempKey,
     factorDefs: factorDefs, topFactors: topFactors,
     pearson: pearson, corrLabel: corrLabel, CORR_DEFS: CORR_DEFS, correlations: correlations,
-    lowestDays: lowestDays
+    lowestDays: lowestDays,
+    CYCLE_ORDER: CYCLE_ORDER, SWELL_LABELS: SWELL_LABELS, SWELL_ORDER: SWELL_ORDER,
+    mean: mean, normCycleDays: normCycleDays, cycleRuns: cycleRuns, cycleSummary: cycleSummary,
+    activeRunOn: activeRunOn, cycleStageOn: cycleStageOn, cycleKey: cycleKey, swellKey: swellKey,
+    cycleCompare: cycleCompare
   };
 })();

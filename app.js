@@ -13,6 +13,9 @@
   const TAGS_PRESET = ['법회', '외출', '휴일', '아픔', '기타'];
   const PLACE_PRESET = ['나란다', '복지관', '이동', '기타'];
   const PAIN_LABELS = ['0 없음', '1 약함', '2 중간', '3 심함'];
+  const SWELL_LABELS = C.SWELL_LABELS || ['0 없음', '1 약간', '2 중간', '3 심함'];
+  const CYCLE_STAGE = '__cycle';
+  const SWELL_PREFIX = '__swell_';
   const SAMPLE_MIN = 5;
   const FS_KEY = 'sr_fontsize';
   const STAGES = TX.STAGES;
@@ -715,10 +718,96 @@
     return n;
   }
 
+  // ---------- 주기 · 붓기 정도 (기존 sr_chant_logs 표에 숨김 표식으로 저장 — 독송 5단계 집계와 분리) ----------
+  function getCycle(day) { return !!getChant(day, CYCLE_STAGE); }
+  function getSwellLevel(day) {
+    for (let i = 1; i <= 3; i++) if (getChant(day, SWELL_PREFIX + i)) return i;
+    return 0;
+  }
+  function cycleDayList() {
+    return Object.keys(state.chant || {}).filter(function (d) { return getCycle(d); }).sort();
+  }
+  function cycleSummaryNow(today) { return C.cycleSummary(cycleDayList(), today || C.todayStr()); }
+  function syncCycleUi(day) {
+    if (day == null) day = state.editDay;
+    if (day !== state.editDay) return;
+    const btn = $('cycleToggleBtn');
+    if (btn) {
+      const on = getCycle(state.editDay);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.textContent = on ? '주기 중' : '주기 기록';
+    }
+    const hint = $('cycleHint');
+    if (hint) hint.textContent = getCycle(state.editDay) ? '이 날은 주기로 기록되어 있습니다. 다시 누르면 해제합니다.' : '누르면 이 날을 주기로 바로 기록합니다. (저장 버튼과 따로 바로 반영)';
+  }
+  function refreshAfterCycleChange(day) {
+    syncCycleUi(day);
+    if (state.view === 'today') renderToday();
+    if (state.view === 'calendar') renderCalendar();
+    if (state.view === 'journal' && state.jtab === 'analysis') renderAnalysis();
+  }
+  function setCycle(day, on) {
+    on = !!on;
+    const cur = getCycle(day);
+    if (cur === on) { syncCycleUi(day); return; }
+    let at = '';
+    if (on) {
+      at = nowIso();
+      (state.chant[day] = state.chant[day] || {})[CYCLE_STAGE] = at;
+    } else if (state.chant[day]) {
+      delete state.chant[day][CYCLE_STAGE];
+      if (!Object.keys(state.chant[day]).length) delete state.chant[day];
+    }
+    persistCache();
+    enqueue('save_chant', on
+      ? { day: day, stage: CYCLE_STAGE, done: true, done_at: at }
+      : { day: day, stage: CYCLE_STAGE, done: false });
+    refreshAfterCycleChange(day);
+    toast(on ? '주기 기록됨' : '주기 해제됨');
+  }
+  // 붓기 정도는 1단계만 남기고 나머지 __swell_* 는 지운다. 0이면 모두 지운다(없음 = 0 없음).
+  function setSwellLevel(day, lv) {
+    lv = Math.round(Number(lv) || 0);
+    if (lv < 0) lv = 0;
+    if (lv > 3) lv = 3;
+    let changed = false;
+    for (let i = 1; i <= 3; i++) {
+      const key = SWELL_PREFIX + i;
+      const has = !!getChant(day, key);
+      const want = (i === lv);
+      if (want && !has) {
+        const at = nowIso();
+        (state.chant[day] = state.chant[day] || {})[key] = at;
+        enqueue('save_chant', { day: day, stage: key, done: true, done_at: at });
+        changed = true;
+      } else if (!want && has) {
+        delete state.chant[day][key];
+        if (!Object.keys(state.chant[day]).length) delete state.chant[day];
+        enqueue('save_chant', { day: day, stage: key, done: false });
+        changed = true;
+      }
+    }
+    if (changed) persistCache();
+    return changed;
+  }
+  // 분석에 넘길 사본에 주기 단계·붓기 정도를 얹는다 (원본 state.days 는 건드리지 않음)
+  function enrichEntry(e, cyc) {
+    if (!e) return e;
+    const summary = cyc || cycleSummaryNow();
+    return Object.assign({}, e, {
+      _cycle_stage: C.cycleStageOn(e.day, summary.days, summary),
+      _swelling_level: getSwellLevel(e.day)
+    });
+  }
+  function enrichedEntries() {
+    const cyc = cycleSummaryNow();
+    return Object.keys(state.days).sort().map(function (d) { return enrichEntry(state.days[d], cyc); });
+  }
+
   // ==========================================================================
   // 오늘 화면
   // ==========================================================================
-  function diaryDetailHtml(e) {
+  function diaryDetailHtml(e, opts) {
     if (!e) return '';
     const rows = [];
     function kv(k, v) { if (v != null && String(v).trim() !== '') rows.push('<div class="kv-row"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>'); }
@@ -745,6 +834,9 @@
       const lv = PAIN_LABELS[Number(e.pain_level) || 0] || '';
       kv('통증', esc((parts ? parts + ' · ' : '') + lv));
     }
+    const swLv = getSwellLevel(e.day);
+    if (swLv > 0) kv('붓기', esc(SWELL_LABELS[swLv] || ''));
+    if (!(opts && opts.skipCycle) && getCycle(e.day)) kv('주기', '<span class="pill pill--cycle">주기 중</span>');
     if (e.med_taken || e.med_memo) kv('약', (e.med_taken ? '복용함' : '복용 안 함') + (e.med_memo ? ' · ' + esc(e.med_memo) : ''));
     if (e.sleep_hours != null && e.sleep_hours !== '') kv('수면', fmtNum(e.sleep_hours) + '시간');
     if (e.caffeine_cups != null && Number(e.caffeine_cups) > 0) kv('카페인', e.caffeine_cups + '잔');
@@ -782,6 +874,24 @@
     mem.forEach(function (pp) {
       ah += '<div class="alert-banner alert-banner--mem"><span class="alert-banner__badge">기일</span><span>오늘은 <b>' + esc(pp.name) + '</b> 영가 기일입니다.</span></div>';
     });
+    // 주기 안내 (은은한 장미색 배너 · 이모지 없음)
+    const cyc = cycleSummaryNow(today);
+    if (getCycle(today)) {
+      const act = C.activeRunOn(today, cyc);
+      const dayN = act ? act.dayNum : 1;
+      ah += '<div class="cycle-banner" role="note"><span class="cycle-banner__dot" aria-hidden="true"></span><span>주기 중 · <b>' + dayN + '일째</b></span></div>';
+    } else if (cyc.overdueDays >= 1 && cyc.overdueDays <= 14) {
+      ah += '<div class="cycle-banner" role="note"><span class="cycle-banner__dot" aria-hidden="true"></span><span>예상 주기 <b>+' + cyc.overdueDays + '일 경과</b></span></div>';
+    } else if (cyc.nextStart) {
+      const dUntil = cyc.daysUntilNext;
+      if (dUntil === 0) {
+        ah += '<div class="cycle-banner" role="note"><span class="cycle-banner__dot" aria-hidden="true"></span><span><b>주기 예상일</b> · ' + C.fmtMD(cyc.nextStart) + ' ~ ' + C.fmtMD(cyc.nextEnd) + '</span></div>';
+      } else if (cyc.inWindow) {
+        ah += '<div class="cycle-banner" role="note"><span class="cycle-banner__dot" aria-hidden="true"></span><span><b>주기 예상 기간</b> · ' + C.fmtMD(cyc.nextStart) + ' ~ ' + C.fmtMD(cyc.nextEnd) + '</span></div>';
+      } else if (dUntil >= 1 && dUntil <= 7) {
+        ah += '<div class="cycle-banner" role="note"><span class="cycle-banner__dot" aria-hidden="true"></span><span>예상 주기 <b>D-' + dUntil + '</b> · ' + C.fmtMD(cyc.nextStart) + ' 예상</span></div>';
+      }
+    }
     $('todayAlerts').innerHTML = ah;
 
     // 다음 재일·명절
@@ -1225,7 +1335,9 @@
     return '<p>' + it('cal-b--obs', '초하루', '음력 1일') + it('cal-b--obs', '보름', '음력 15일') + it('cal-b--obs', '지장', '지장재일 18일') + it('cal-b--obs', '초파일', '음력 4월 8일') + it('cal-b--obs', '백중', '음력 7월 15일') + '</p>' +
       '<p>' + it('cal-b--obs', '성도', '성도재일 12월 8일') + it('cal-b--obs', '열반', '열반재일 2월 15일') + it('cal-b--obs', '동지', '24절기') + it('cal-b--mem', '기일', '등록한 영가 기일') + '</p>' +
       '<p><span class="lg-i"><span class="cal-dot on"></span> 수행일지 있음</span>' +
-      '<span class="lg-i"><span class="cal-chant"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span> 독송 5단계 (삼귀의·오계·대념처경·축원·발원)</span></p>';
+      '<span class="lg-i"><span class="cal-chant"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span> 독송 5단계 (삼귀의·오계·대념처경·축원·발원)</span></p>' +
+      '<p><span class="lg-i"><span class="cal-b cal-b--cycle">주기</span> 주기 기록</span>' +
+      '<span class="lg-i"><span class="cal-b cal-b--cycle-pred">예상</span> 주기 예상 기간</span></p>';
   }
   function renderCalendar() {
     const ym = state.calMonth;
@@ -1239,6 +1351,8 @@
     const weeks = Math.ceil((first.getDay() + daysInMonth) / 7);
     const today = C.todayStr();
     const memMap = memorialMapForMonth(ym);
+    const cycDays = cycleDayList();
+    const cyc = C.cycleSummary(cycDays, today);
     let html = '';
     for (let i = 0; i < weeks * 7; i++) {
       const dt = new Date(y, m - 1, 1 - first.getDay() + i);
@@ -1249,18 +1363,25 @@
       const mem = memMap[day] || [];
       const hasDiary = !!state.days[day];
       const cnt = countChantStages(day);
+      const isCycle = cycDays.indexOf(day) >= 0;
+      const isPred = !isCycle && !!cyc.predictedSet[day];
       const wk = dt.getDay();
       let cls = 'cal-cell';
       if (day === today) cls += ' is-today';
       if (day === state.calSelDay) cls += ' is-sel';
+      if (isCycle) cls += ' is-cycle';
+      else if (isPred) cls += ' is-cycle-pred';
       if (wk === 0) cls += ' is-sun'; else if (wk === 6) cls += ' is-sat';
       let segs = '';
       for (let k = 0; k < 5; k++) segs += '<i class="' + (getChant(day, STAGE_KEYS[k]) ? 'on' : '') + '"></i>';
       let badges = obs.map(function (o) { return '<span class="cal-b cal-b--obs">' + esc(o.short) + '</span>'; }).join('');
       if (mem.length) badges += '<span class="cal-b cal-b--mem">기일</span>';
+      if (isCycle) badges += '<span class="cal-b cal-b--cycle">주기</span>';
+      else if (isPred) badges += '<span class="cal-b cal-b--cycle-pred">예상</span>';
       const aria = (m + '월 ' + dt.getDate() + '일 ' + C.weekdayName(day) + '요일' + (lun ? ', 음력 ' + LUN.lunarText(lun) : '') +
         (obs.length ? ', ' + obs.map(function (o) { return o.name; }).join(' ') : '') +
         (mem.length ? ', 영가 기일 ' + mem.length + '명' : '') +
+        (isCycle ? ', 주기 기록' : (isPred ? ', 주기 예상' : '')) +
         ', 독송 ' + cnt + '단계' + (hasDiary ? ', 일지 있음' : ''));
       html += '<button type="button" class="' + cls + '" data-cal-day="' + day + '" aria-label="' + esc(aria) + '">' +
         '<span class="cal-cell__top"><span class="cal-num">' + dt.getDate() + '</span><span class="cal-dot' + (hasDiary ? ' on' : '') + '"></span></span>' +
@@ -1281,8 +1402,17 @@
     const obs = observancesOn(day);
     const mem = memorialPeopleOn(day);
     const e = state.days[day];
+    const today = C.todayStr();
+    const cycDays = cycleDayList();
+    const cyc = C.cycleSummary(cycDays, today);
+    const dayCycle = getCycle(day);
+    const actRun = C.activeRunOn(day, cyc);
+    const dayStage = C.cycleStageOn(day, cycDays, cyc);
     let h = '<section class="card cal-detail">';
-    h += '<div class="cal-detail__head"><h2>' + dd.getFullYear() + '년 ' + (dd.getMonth() + 1) + '월 ' + dd.getDate() + '일 (' + C.weekdayName(day) + ')</h2>' + (day === C.todayStr() ? '<span class="pill pill--accent">오늘</span>' : '') + '</div>';
+    h += '<div class="cal-detail__head"><h2>' + dd.getFullYear() + '년 ' + (dd.getMonth() + 1) + '월 ' + dd.getDate() + '일 (' + C.weekdayName(day) + ')</h2>' + (day === today ? '<span class="pill pill--accent">오늘</span>' : '') +
+      (dayCycle ? '<span class="pill pill--cycle">주기 중' + (actRun ? ' (' + actRun.dayNum + '일째)' : '') + '</span>' :
+        (cyc.predictedSet[day] ? '<span class="pill pill--cycle-soft">주기 예상</span>' :
+          (dayStage === '주기 전 7일' ? '<span class="pill pill--cycle-soft">주기 전 7일</span>' : ''))) + '</div>';
     h += '<p class="cal-detail__lunar">' + (lun ? ('음력 ' + esc(LUN.lunarText(lun)) + (lun.isLeap ? ' (윤달)' : '')) : '음력 정보 없음') + '</p>';
     if (obs.length) h += '<div class="cal-detail__tags">' + obs.map(function (o) { return '<span class="pill pill--ok">' + esc(o.name) + '</span>'; }).join('') + '</div>';
     if (mem.length) {
@@ -1295,9 +1425,11 @@
       return '<span class="dchip' + (at ? ' is-done' : '') + '">' + (at ? '✓ ' : '') + esc(s.name) + (at ? ' <small>' + clockOf(at) + '</small>' : '') + '</span>';
     }).join('') + '</div>';
     h += '<div class="sub-label">수행일지</div>';
-    h += e ? diaryDetailHtml(e) : '<p class="hint">이날 작성한 수행일지가 없습니다.</p>';
+    h += e ? diaryDetailHtml(e, { skipCycle: true }) : '<p class="hint">이날 작성한 수행일지가 없습니다.</p>';
     h += '<div class="btn-row"><button type="button" class="btn primary" data-cal-edit="' + day + '">' + (e ? '이날 기록 수정' : '이날 기록 쓰기') + '</button>' +
       '<button type="button" class="btn" data-cal-chant="' + day + '">이날 독송 보기</button></div>';
+    h += '<button type="button" class="btn block cycle-toggle' + (dayCycle ? ' is-on' : '') + '" data-cal-cycle="' + day + '" aria-pressed="' + (dayCycle ? 'true' : 'false') + '">' + (dayCycle ? '주기 해제' : '주기 기록') + '</button>';
+    h += '<p class="hint cycle-hint">' + (dayCycle ? '이 날은 주기로 기록되어 있습니다. 다시 누르면 해제합니다.' : '일지를 쓰지 않아도 이 날을 주기로 바로 기록합니다.') + '</p>';
     h += '</section>';
     box.innerHTML = h;
   }
@@ -1315,7 +1447,7 @@
   function blankForm(day) {
     return {
       day: day, mainEvent: '', tags: [], mood: '', condition: '',
-      painLevel: 0, painParts: [], medTaken: false, medMemo: '',
+      painLevel: 0, painParts: [], swellLevel: 0, medTaken: false, medMemo: '',
       sleep: '', caffeine: 0, times: [], placeChip: '', placeOther: '', values: {}
     };
   }
@@ -1337,6 +1469,7 @@
     else if (place) { f.placeChip = '기타'; f.placeOther = place; }
     f.values = {};
     Object.keys(e.values || {}).forEach(function (k) { f.values[k] = Number(e.values[k]) || 0; });
+    f.swellLevel = 0;
     return f;
   }
   function hasDraftContent(d) {
@@ -1347,12 +1480,13 @@
     return !!(String(e.main_event || '').trim() || (e.event_tags && e.event_tags.length) || e.mood || e.condition ||
       Number(e.pain_level) > 0 || (e.pain_parts && e.pain_parts.length) || e.med_taken || e.med_memo ||
       (e.sleep_hours != null && e.sleep_hours !== '') || Number(e.caffeine_cups) > 0 ||
-      (e.times && e.times.length) || e.place || anyVal);
+      (e.times && e.times.length) || e.place || anyVal || Number(d.swell) > 0);
   }
   function formFromDraft(d) {
     const f = formFromEntry(Object.assign({ day: d.day }, d.e || {}));
     f.values = {};
     Object.keys(d.values || {}).forEach(function (k) { f.values[k] = Number(d.values[k]) || 0; });
+    f.swellLevel = d.swell != null ? (Math.round(Number(d.swell)) || 0) : 0;
     return f;
   }
   function showDraftNote(ts) {
@@ -1365,7 +1499,7 @@
     if (!form || !dirty || !state.ready) return;
     let col;
     try { col = collectForm(); } catch (e) { return; }
-    const d = { day: state.editDay, ts: Date.now(), e: col.e, values: col.values };
+    const d = { day: state.editDay, ts: Date.now(), e: col.e, values: col.values, swell: form.swellLevel || 0 };
     S.saveDraft(state.editDay, d);
     showDraftNote(d.ts);
   }
@@ -1418,6 +1552,8 @@
       }
     }
     if (!form) form = entry ? formFromEntry(entry) : blankForm(day);
+    if (draftRestored && draft && draft.swell != null) form.swellLevel = Math.round(Number(draft.swell)) || 0;
+    else form.swellLevel = getSwellLevel(day);
     manualOpen = false; manualQuery = ''; manualResults = []; manualMsg = '';
     if (entry && entry.weather && entry.weather.ok) {
       weatherState = { data: entry.weather, source: 'saved', loading: false, error: '' };
@@ -1450,6 +1586,7 @@
     syncPressed('moodChips', 'mood', function (v) { return form.mood === v; });
     syncPressed('condChips', 'cond', function (v) { return form.condition === v; });
     syncPressed('painLevelChips', 'level', function (v) { return String(form.painLevel) === v; });
+    syncPressed('swellChips', 'swell', function (v) { return String(form.swellLevel) === v; });
     syncPressed('timeChips', 'time', function (v) { return form.times.indexOf(v) >= 0; });
     syncPlaceUI();
 
@@ -1465,6 +1602,7 @@
     updateDayRatePill();
     updateSaveState();
     renderJournalChips();
+    syncCycleUi(state.editDay);
     $('deleteDayBtn').hidden = !state.days[state.editDay];
   }
 
@@ -1786,6 +1924,7 @@
     dirty = false; draftRestored = false;
     persistCache();
     enqueue('save_day', { day: state.editDay, entry: saved, values: col.values });
+    setSwellLevel(state.editDay, form.swellLevel);
     $('deleteDayBtn').hidden = false;
     updateDayRatePill();
     updateSaveState();
@@ -2017,11 +2156,63 @@
     $('anLow').innerHTML = h;
   }
 
+  // ---------- 주기별 비교 분석 (주기 중 · 주기 전 7일 · 평소) ----------
+  function renderCycleCompare(entries) {
+    const today = C.todayStr();
+    const cyc = cycleSummaryNow(today);
+    const cmp = C.cycleCompare(entries, state.goals);
+    let h = '<div class="card__head"><h2>주기별 비교 분석</h2><span class="rate-pill">주기 기록 ' + cyc.count + '회</span></div>';
+
+    let nextVal = '–', nextSub = '';
+    if (cyc.nextStart) {
+      nextVal = C.fmtMD(cyc.nextStart) + ' ~ ' + C.fmtMD(cyc.nextEnd);
+      if (cyc.overdueDays >= 1 && cyc.overdueDays <= 14) nextSub = '+' + cyc.overdueDays + '일 경과';
+      else if (cyc.daysUntilNext === 0) nextSub = '오늘';
+      else if (cyc.inWindow) nextSub = '예상 기간';
+      else if (cyc.daysUntilNext != null) nextSub = 'D-' + cyc.daysUntilNext;
+    }
+    h += '<div class="cyc-summary">' +
+      '<div class="cyc-sum"><span class="cyc-sum__k">평균 주기</span><span class="cyc-sum__v">' + (cyc.avgCycle != null ? cyc.avgCycle + '일' : '–') + '</span></div>' +
+      '<div class="cyc-sum"><span class="cyc-sum__k">평균 기간</span><span class="cyc-sum__v">' + (cyc.avgLen != null ? cyc.avgLen + '일' : '–') + '</span></div>' +
+      '<div class="cyc-sum"><span class="cyc-sum__k">다음 예상</span><span class="cyc-sum__v">' + esc(nextVal) + '</span>' + (nextSub ? '<span class="cyc-sum__s">' + esc(nextSub) + '</span>' : '') + '</div>' +
+    '</div>';
+    if (cyc.count < 2) {
+      h += '<p class="group-empty">주기 기록이 2회 이상 쌓이면 평균 주기와 다음 예상일이 계산됩니다.</p>';
+    }
+    if (!cyc.count) {
+      h += '<p class="chart-note">주기는 달력의 날짜 상세 카드나 일지 기록의 「주기 기록」 버튼으로 표시합니다.</p>';
+      $('anCycle').innerHTML = h;
+      return;
+    }
+    function m(k, v) { return '<div class="cyc-m"><dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd></div>'; }
+    h += '<div class="cyc-compare">' + cmp.map(function (r) {
+      const isOn = r.key === '주기 중';
+      let body;
+      if (!r.total) {
+        body = '<p class="hint cyc-empty">이 단계에 해당하는 기록이 아직 없습니다.</p>';
+      } else {
+        body = '<dl class="cyc-grid">' +
+          m('평균 달성률', r.rate == null ? '–' : pct(r.rate)) +
+          m('평균 통증', r.avgPain == null ? '–' : r.avgPain.toFixed(1)) +
+          m('평균 붓기', r.avgSwell == null ? '–' : r.avgSwell.toFixed(1)) +
+          m('평균 수면', r.avgSleep == null ? '–' : (fmtNum(r.avgSleep) + '시간')) +
+          m('자주 나온 기분', r.topMood || '–') +
+          m('자주 나온 컨디션', r.topCond || '–') +
+        '</dl>';
+      }
+      return '<div class="cyc-stage' + (isOn ? ' cyc-stage--on' : '') + '">' +
+        '<div class="cyc-stage__head"><span class="cyc-stage__name' + (isOn ? ' cyc-stage__name--on' : '') + '">' + esc(r.key) + '</span>' +
+        '<span class="rate-pill">기록 ' + r.n + '일</span></div>' + body + '</div>';
+    }).join('') + '</div>';
+    h += '<p class="chart-note">주기 기록은 달력·일지에서 표시한 날을 기준으로 계산합니다. 붓기 정도를 고르지 않은 날은 0(없음)으로 셉니다. 연관·경향이며 원인으로 단정할 수 없습니다.</p>';
+    $('anCycle').innerHTML = h;
+  }
+
   function renderAnalysis() {
     const today = C.todayStr();
     const ym = today.slice(0, 7);
     const y = Number(ym.slice(0, 4)), m = Number(ym.slice(5, 7));
-    const entries = Object.keys(state.days).sort().map(function (d) { return state.days[d]; });
+    const entries = enrichedEntries();
     const monthEntries = C.entriesInMonth(state.days, ym);
     const overall = C.monthOverall(state.goals, state.days, ym);
 
@@ -2073,6 +2264,7 @@
     $('anMonth').innerHTML = html;
 
     renderFactors(entries);
+    renderCycleCompare(entries);
     renderTrend();
 
     const blocks = [
@@ -2088,9 +2280,11 @@
       { title: '장소별 달성률', stats: C.groupStats(entries, state.goals, C.placeKey, C.PLACE_ORDER) },
       { title: '기온 구간별 달성률', stats: C.groupStats(entries, state.goals, C.tempKey, C.TEMP_ORDER) },
       { title: '통증 강도별 달성률', stats: C.groupStats(entries, state.goals, C.painKey, C.PAIN_ORDER) },
-      { title: '약 복용별 달성률', stats: C.groupStats(entries, state.goals, C.medKey, C.MED_ORDER) }
+      { title: '약 복용별 달성률', stats: C.groupStats(entries, state.goals, C.medKey, C.MED_ORDER) },
+      { title: '주기별 달성률', stats: C.groupStats(entries, state.goals, C.cycleKey, C.CYCLE_ORDER) },
+      { title: '붓기 정도별 달성률', stats: C.groupStats(entries, state.goals, C.swellKey, C.SWELL_ORDER) }
     ];
-    const groups = [[0, 1], [2, 3], [4, 5], [6, 7], [8], [9, 10], [11, 12]];
+    const groups = [[0, 1], [2, 3], [4, 5], [6, 7], [8], [9, 10], [11, 12], [13, 14]];
     $('anGroups').innerHTML = groups.map(function (idx) {
       return '<section class="card">' + idx.map(function (i) { return renderGroupBlock(blocks[i]); }).join('') + '</section>';
     }).join('');
@@ -2841,6 +3035,8 @@
       if (ed) { openJournal(ed.getAttribute('data-cal-edit')); return; }
       const ch = e.target.closest('[data-cal-chant]');
       if (ch) { openChant(null, ch.getAttribute('data-cal-chant')); return; }
+      const cy = e.target.closest('[data-cal-cycle]');
+      if (cy) { const cday = cy.getAttribute('data-cal-cycle'); setCycle(cday, !getCycle(cday)); return; }
     });
 
     // ----- 일지 서브 탭 · 독송 칩 -----
@@ -2996,6 +3192,15 @@
       form.painLevel = Number(b.getAttribute('data-level')) || 0;
       syncPressed('painLevelChips', 'level', function (v) { return String(form.painLevel) === v; });
       markDirty();
+    });
+    $('swellChips').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-swell]'); if (!b) return;
+      form.swellLevel = Number(b.getAttribute('data-swell')) || 0;
+      syncPressed('swellChips', 'swell', function (v) { return String(form.swellLevel) === v; });
+      markDirty();
+    });
+    $('cycleToggleBtn').addEventListener('click', function () {
+      setCycle(state.editDay, !getCycle(state.editDay));
     });
     $('medTaken').addEventListener('change', function () { form.medTaken = $('medTaken').checked; markDirty(); });
     $('medMemo').addEventListener('input', function () { form.medMemo = $('medMemo').value; markDirty(); });

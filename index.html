@@ -6,7 +6,7 @@
   <title>수행일지</title>
   <meta name="description" content="개인용 수행일지 — 하루 한 장의 수행 기록, 독송 다섯 단계, 불교 재일·기일 달력, 축원카드와 발원문을 담았습니다.">
   <meta name="theme-color" content="#F2F6F2">
-  <link rel="manifest" href="manifest.webmanifest?v=16">
+  <link rel="manifest" href="manifest.webmanifest?v=17">
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=3">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="수행일지">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
   <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
 </head>
 <body>
@@ -193,6 +193,16 @@
           <button type="button" class="chip" data-level="2" aria-pressed="false">2 중간</button>
           <button type="button" class="chip" data-level="3" aria-pressed="false">3 심함</button>
         </div>
+        <div class="sub-label">붓기 정도</div>
+        <div class="chips cols-4" id="swellChips" role="group" aria-label="붓기 정도">
+          <button type="button" class="chip" data-swell="0" aria-pressed="true">0 없음</button>
+          <button type="button" class="chip" data-swell="1" aria-pressed="false">1 약간</button>
+          <button type="button" class="chip" data-swell="2" aria-pressed="false">2 중간</button>
+          <button type="button" class="chip" data-swell="3" aria-pressed="false">3 심함</button>
+        </div>
+        <div class="sub-label">주기</div>
+        <button type="button" class="btn block cycle-toggle" id="cycleToggleBtn" aria-pressed="false">주기 기록</button>
+        <p class="hint cycle-hint" id="cycleHint">누르면 이 날을 주기로 바로 기록합니다. (저장 버튼과 따로 바로 반영)</p>
         <label class="check-row" for="medTaken">
           <input type="checkbox" id="medTaken">
           <span>약을 먹었습니다</span>
@@ -258,6 +268,7 @@
       <section class="card" id="anChant" aria-label="독송 통계"></section>
       <div id="anMonth"></div>
       <section class="card" id="anFactors" aria-label="영향 큰 요인"></section>
+      <section class="card" id="anCycle" aria-label="주기별 비교 분석"></section>
       <section class="card" id="anTrend"></section>
       <div id="anGroups"></div>
       <section class="card" id="anCorr" aria-label="숫자 항목 상관관계"></section>
@@ -516,8 +527,8 @@
 <script src="data/mn10.js"></script>
 <script src="data/sutras.js?v=16"></script>
 <script src="data/chants.js?v=16"></script>
-<script src="calc.js"></script>
+<script src="calc.js?v=17"></script>
 <script src="store.js"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
