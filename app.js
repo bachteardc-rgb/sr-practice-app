@@ -639,11 +639,11 @@
     return state.prayerPeople.filter(function (p) { return p.family_id === familyId; })
       .sort(function (a, b) { return (a.kind === b.kind ? 0 : (a.kind === 'alive' ? -1 : 1)) || String(a.relation || '').localeCompare(String(b.relation || '')) || String(a.created_at || '').localeCompare(String(b.created_at || '')); });
   }
-  function personDateLabel(p) {
+  function personDateLabel(p, hideEmpty) {
     const isMem = p.kind === 'memorial';
     const mm = p.birth_or_memorial_month, dd = p.birth_or_memorial_day;
     const hasDate = mm != null && mm !== '' && dd != null && dd !== '';
-    if (!hasDate) return isMem ? '기일 미입력' : '생일 미입력';
+    if (!hasDate) return hideEmpty ? '' : (isMem ? '기일 미입력' : '생일 미입력');
     return (isMem ? '기일 ' : '생일 ') + (p.lunar_solar === 'solar' ? '양력 ' : '음력 ') + (p.is_leap ? '윤' : '') + Number(mm) + '월 ' + Number(dd) + '일';
   }
   // 그 양력 날짜에 기일이 드는 영가 목록 (가족 이름 포함)
@@ -923,19 +923,23 @@
   function prayerCardHtml(f, day) {
     const ppl = peopleOf(f.id);
     const memToday = memorialPeopleOn(day).filter(function (m) { return m.family_id === f.id; }).map(function (m) { return m.id; });
+    const showType = f.pray_type === '영가축원' || f.pray_type === '복합';
     let h = '<article class="prayer-card" data-pfam="' + esc(f.id) + '">';
-    h += '<div class="prayer-card__head"><div class="prayer-card__who"><span class="prayer-type prayer-type--' + typeCls(f.pray_type) + '">' + esc(typeLabel(f.pray_type)) + '</span>' +
-      (!f.address ? '<h3 class="prayer-card__name">' + esc(f.family_name) + '</h3>' : '') +
-      (f.dharma_name ? '<div class="prayer-card__dharma">법명 ' + esc(f.dharma_name) + '</div>' : '') +
-      (f.address ? '<div class="prayer-card__addr">' + esc(f.address) + '</div>' : '') + '</div></div>';
+    h += '<div class="prayer-card__head"><div class="prayer-card__who">' +
+      (f.address ? '<div class="prayer-card__addr">' + esc(f.address) + '</div>' : '<h3 class="prayer-card__name">' + esc(f.family_name) + '</h3>') +
+      (showType ? '<span class="prayer-type prayer-type--' + typeCls(f.pray_type) + '">' + esc(typeLabel(f.pray_type)) + '</span>' : '') +
+      (f.dharma_name ? '<div class="prayer-card__dharma">법명 ' + esc(f.dharma_name) + '</div>' : '') + '</div></div>';
     if (f.wish_text) h += '<p class="prayer-wish">' + escBr(f.wish_text) + '</p>';
     if (ppl.length) {
       h += '<ul class="prayer-people">' + ppl.map(function (p) {
         const isToday = memToday.indexOf(p.id) >= 0;
+        const dt = personDateLabel(p, true);
+        const leftHtml = (p.kind === 'memorial' ? '<span class="pp-kind">영가</span>' : '') +
+          (dt ? '<span class="pp-date">' + esc(dt) + (isToday ? ' · 오늘 기일' : '') + '</span>' : '');
         return '<li class="pp-item pp-item--' + esc(p.kind) + (isToday ? ' is-today' : '') + '">' +
-          (p.kind === 'memorial' ? '<span class="pp-kind">영가</span>' : '') +
+          '<span class="pp-left">' + leftHtml + '</span>' +
           '<span class="pp-name">' + (p.relation ? esc(p.relation) + ' ' : '') + '<b>' + esc(p.name) + '</b>' + (p.dharma_name ? ' <span class="pp-dharma">' + esc(p.dharma_name) + '</span>' : '') + '</span>' +
-          '<span class="pp-date">' + esc(personDateLabel(p)) + (isToday ? ' · 오늘 기일' : '') + '</span></li>';
+          '</li>';
       }).join('') + '</ul>';
     }
     if (f.memo) h += '<p class="prayer-memo">' + esc(f.memo) + '</p>';
