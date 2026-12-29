@@ -868,7 +868,7 @@
       }).join('') + '</ol>';
   }
   function mn10Html() {
-    let h = '<div class="chant-sourcebox"><p class="chant-source">출처: ' + esc(MN.source) + '<br><a href="' + MN.sourceUrl + '" target="_blank" rel="noopener">' + esc(MN.sourceUrl.replace(/^https?:\/\//, '')) + '</a></p>' +
+    let h = '<div class="chant-sourcebox"><p class="chant-source">출처: ' + esc(MN.source) + '<br><a href="' + MN.sourceUrl + '" target="_blank" rel="noopener">원문 보기 (SuttaCentral MN 10)</a></p>' +
       '<p class="chant-note">' + esc(MN.note) + '</p></div>';
     h += '<div class="mn10-nav" role="group" aria-label="대념처경 장 바로가기">' + MN.chapters.map(function (c, i) {
       return '<button type="button" class="mn10-nav__btn" data-mn10-jump="' + i + '">' + esc(MN_CHAPTER_SHORT[i] || c.title) + '</button>';
