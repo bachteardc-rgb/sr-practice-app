@@ -675,6 +675,60 @@ html[data-fs="150"] .btn.is-done { font-size: .9rem; }
 .balwon-label { font-size: .875rem; font-weight: 700; color: #fff; background: var(--accent); border-radius: 8px; padding: 1px 8px; white-space: nowrap; }
 .balwon-title { margin: 0; font-family: var(--serif); font-size: 1.25rem; font-weight: 700; }
 
+/* 경전·다라니 */
+.sutra-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 16px; }
+.sutra-tile {
+  min-height: 96px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 12px 6px; border: 1.5px solid var(--line-strong); border-radius: 14px; background: #fff; color: var(--ink);
+  font: inherit; text-align: center; cursor: pointer; touch-action: manipulation;
+}
+.sutra-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.sutra-tile__t { font-family: var(--serif); font-size: 1.18rem; font-weight: 700; line-height: 1.3; word-break: keep-all; }
+.sutra-tile__h { font-family: var(--serif); font-size: .875rem; color: var(--accent-2); line-height: 1.35; word-break: keep-all; }
+.sutra-tile__s { font-size: .875rem; color: var(--muted); line-height: 1.3; word-break: keep-all; }
+.sutra-links { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 8px; }
+.sutra-links__title { margin: 0; font-family: var(--serif); font-size: 1.05rem; }
+.sutra-links .hint { margin: 0; }
+.sutra-link {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 8px 12px;
+  border: 1.5px solid var(--line); border-radius: 12px; background: #fff; color: var(--accent-2); font-weight: 700;
+  text-decoration: none; word-break: keep-all;
+}
+.sutra-top { margin-bottom: 10px; }
+.sutra-back { font-weight: 700; }
+.sutra-hanja-title { font-family: var(--serif); font-size: .9rem; font-weight: 600; color: var(--accent-2); margin-left: 4px; word-break: keep-all; }
+.sutra-edition { margin: 0 0 10px; }
+.sutra-script { margin: 0 0 12px; }
+.sutra-license { background: #F7FAF7; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
+.sutra-license p { margin: 0; font-size: .875rem; color: var(--muted); line-height: 1.55; word-break: keep-all; }
+.sutra-license a { color: var(--accent); }
+.sutra-toc { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; background: #FBFDFB; overflow: hidden; }
+.sutra-toc > summary { min-height: 48px; display: flex; align-items: center; padding: 8px 12px; font-size: 1rem; font-weight: 700; color: var(--accent-2); cursor: pointer; list-style: none; }
+.sutra-toc > summary::-webkit-details-marker { display: none; }
+.sutra-toc > summary::before { content: '\25B8'; margin-right: 8px; color: var(--accent); }
+.sutra-toc[open] > summary::before { content: '\25BE'; }
+.sutra-toc__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 4px 10px 12px; }
+.sutra-toc__btn {
+  min-height: 46px; min-width: 0; padding: 4px 6px; border: 1.5px solid var(--line-strong); border-radius: 10px;
+  background: #fff; color: var(--ink); font: inherit; font-size: .875rem; font-weight: 600; line-height: 1.25;
+  text-align: left; cursor: pointer; touch-action: manipulation; word-break: keep-all;
+}
+.sutra-toc__btn.is-cur { background: var(--accent); border-color: var(--accent); color: #fff; }
+.sutra-ch-hanja { display: block; font-family: var(--serif); font-size: .9rem; font-weight: 600; color: var(--accent-2); margin-top: 2px; letter-spacing: .02em; }
+.sutra-body { display: grid; gap: 12px; }
+.sutra-body--closing { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line-strong); }
+.sutra-titleline { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid var(--accent-soft); }
+.sutra-pair { display: grid; gap: 2px; }
+.sutra-line { margin: 0; font-family: var(--serif); font-size: 1.22rem; font-weight: 600; line-height: 1.85; letter-spacing: .01em; word-break: keep-all; }
+.sutra-line--hanja { font-size: 1.02rem; font-weight: 500; color: var(--muted); line-height: 1.7; }
+.sutra-line--hanja.sutra-line--only { font-size: 1.22rem; color: var(--ink); font-weight: 600; line-height: 1.85; }
+.sutra-rep { display: inline-block; font-family: var(--sans); font-size: .875rem; font-weight: 700; color: var(--accent-2); background: var(--accent-soft); border-radius: 8px; padding: 0 7px; margin-left: 4px; vertical-align: middle; white-space: nowrap; }
+.sutra-sec { margin-top: 16px; padding-top: 4px; }
+.sutra-sec:first-of-type { margin-top: 4px; }
+.sutra-sec .chant-chapter { margin-bottom: 10px; }
+.sutra-chapnav { margin-top: 16px; }
+html[data-fs="150"] .sutra-toc__grid { grid-template-columns: 1fr; }
+
 /* ---------- 달력 ---------- */
 .cal-legend { font-size: .875rem; color: var(--muted); line-height: 1.6; margin: 0 2px 10px; }
 .cal-legend p { margin: 0 0 4px; }
@@ -776,6 +830,7 @@ html[data-fs="150"] .btn-row--3 .btn.sm { font-size: .66rem; }
 @media (hover: hover) {
   .quick-name:hover, .subtab:hover, .mn10-nav__btn:hover, .jchip:hover, .cal-cell:not(.cal-cell--blank):hover { border-color: var(--accent); }
   .prayer-done:hover { border-color: var(--accent); }
+  .sutra-tile:hover, .sutra-toc__btn:hover, .sutra-link:hover { border-color: var(--accent); }
 }
 @media print {
   .cal-legend, .chant-tools { display: none !important; }

@@ -7,6 +7,8 @@
   const LUN = window.Lunar;
   const TX = window.Texts;
   const MN = window.MN10;
+  const SU = window.SUTRAS || {};
+  const CH = window.CHANGS || {};
 
   const TAGS_PRESET = ['법회', '외출', '휴일', '아픔', '기타'];
   const PLACE_PRESET = ['나란다', '복지관', '이동', '기타'];
@@ -35,6 +37,11 @@
     chantDay: C.todayStr(),
     chantPrayerQuery: '',
     chantPrayerFilter: 'all',
+    chantMode: 'daily',       // 'daily'(일일 독송) | 'sutra'(경전·다라니)
+    sutraId: null,            // null(5종 목록) | 'diamond' | 'cheonsu' | 'sinmyo' | 'yakchang' | 'beopseong'
+    sutraScript: 'ko',        // 'ko' | 'both' | 'zh'
+    sutraEdition: 'orig',     // 'orig'(원문) | 'ko'(한글판) — 금강경
+    sutraChapter: 1,          // 금강경 1~32분
     calMonth: C.todayStr().slice(0, 7),
     calSelDay: C.todayStr(),
     prayerMgrQuery: '',
@@ -844,10 +851,189 @@
   }
 
   function renderChantTabs() {
+    Array.prototype.forEach.call($('chantModeTabs').querySelectorAll('[data-cmode]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-cmode') === state.chantMode ? 'true' : 'false');
+    });
+    $('chantTabs').hidden = state.chantMode === 'sutra';
     Array.prototype.forEach.call($('chantTabs').querySelectorAll('[data-stage]'), function (b) {
       b.setAttribute('aria-pressed', b.getAttribute('data-stage') === state.chantStage ? 'true' : 'false');
     });
     syncFsButtons();
+  }
+
+  // ---------- 경전·다라니 ----------
+  const SUTRA_MENU = [
+    { id: 'diamond', sub: '원문 · 한글판 · 1~32분' },
+    { id: 'cheonsu', sub: '정구업진언 ~ 귀명례삼보' },
+    { id: 'sinmyo', sub: '천수경의 중심 다라니' },
+    { id: 'yakchang', sub: '7언 54게송' },
+    { id: 'beopseong', sub: '7언 30구 210자' }
+  ];
+  const SUTRA_SCRIPTS = [['ko', '한글 독음'], ['both', '한자 함께'], ['zh', '한자 원문']];
+  const SUTRA_LINKS = [
+    { name: '영가전에', url: 'https://www.buddhapada.net/index/%EC%95%84/%EC%98%81%EA%B0%80%EC%A0%84%EC%97%90' },
+    { name: '조계종 표준 금강경 (참고)', url: 'https://m.blog.naver.com/simil_lim/223215025178' }
+  ];
+  const SUTRA_USE = 'https://unesacra.com/ko/ilgi/bulgyo/geumganggyeong/';
+  const SUTRA_LICENSE = 'https://creativecommons.org/licenses/by-nc-sa/4.0/';
+
+  function sutraMenuHtml() {
+    let h = '<div class="chant-stage-head"><h2>경전·다라니</h2></div>';
+    h += '<p class="chant-intro">저작권 걱정 없는 고전 경전과 다라니를 한자·한글 독음으로 읽습니다.</p>';
+    h += '<div class="sutra-grid" role="group" aria-label="경전·다라니 고르기">';
+    SUTRA_MENU.forEach(function (s) {
+      const dt = SU[s.id] || CH[s.id];
+      if (!dt) return;
+      h += '<button type="button" class="sutra-tile" data-sutra="' + s.id + '">' +
+        '<span class="sutra-tile__t">' + esc(dt.title) + '</span>' +
+        '<span class="sutra-tile__h">' + esc(dt.hanjaTitle) + '</span>' +
+        '<span class="sutra-tile__s">' + esc(s.sub) + '</span></button>';
+    });
+    h += '</div>';
+    h += '<div class="sutra-links">' +
+      '<h3 class="sutra-links__title">외부 참고 링크</h3>' +
+      '<p class="hint">저작권상 앱 안이 아닌 외부 원문 페이지로 연결됩니다.</p>' +
+      SUTRA_LINKS.map(function (lk) {
+        return '<a class="sutra-link" href="' + lk.url + '" target="_blank" rel="noopener"><span>' + esc(lk.name) + '</span><span aria-hidden="true">↗</span></a>';
+      }).join('') +
+      '</div>';
+    return h;
+  }
+
+  function sutraBackHtml() {
+    return '<div class="sutra-top"><button type="button" class="btn sm sutra-back" data-sutra-back>← 목록으로</button></div>';
+  }
+  function sutraScriptHtml() {
+    return '<div class="seg3 sutra-script" role="group" aria-label="원문 보기 방식">' + SUTRA_SCRIPTS.map(function (x) {
+      return '<button type="button" class="seg-btn" data-sutra-script="' + x[0] + '" aria-pressed="' + (state.sutraScript === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function sutraPairHtml(pair) {
+    const ko = pair[0] || '', zh = pair[1] || '', rep = pair[2] || 0;
+    const repHtml = rep ? ' <span class="sutra-rep">' + rep + '번</span>' : '';
+    if (state.sutraScript === 'zh' && zh) {
+      return '<p class="sutra-line sutra-line--hanja sutra-line--only">' + esc(zh) + repHtml + '</p>';
+    }
+    if (state.sutraScript === 'both' && zh) {
+      return '<div class="sutra-pair"><p class="sutra-line sutra-line--ko">' + esc(ko) + repHtml + '</p>' +
+        '<p class="sutra-line sutra-line--hanja">' + esc(zh) + '</p></div>';
+    }
+    return '<p class="sutra-line sutra-line--ko">' + esc(ko) + repHtml + '</p>';
+  }
+  function sutraLinesHtml(lines) { return lines.map(sutraPairHtml).join(''); }
+  function sutraLicenseHtml() {
+    return '<div class="sutra-license"><p>번역 출처: <a href="' + SUTRA_USE + '" target="_blank" rel="noopener">Une Sacra (unesacra.com)</a> · 라이선스: <a href="' + SUTRA_LICENSE + '" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · 비영리·동일 조건 변경 허락 · 원전: 구마라집 한역(Taishō 235)</p></div>';
+  }
+  function diamondTocHtml(cur) {
+    return SU.diamond.chapters.map(function (c) {
+      return '<button type="button" class="sutra-toc__btn' + (c.n === cur ? ' is-cur' : '') + '" data-sutra-ch="' + c.n + '" aria-pressed="' + (c.n === cur ? 'true' : 'false') + '">' + c.n + '. ' + esc(c.name) + '</button>';
+    }).join('');
+  }
+  function diamondNavHtml(n, total) {
+    return '<div class="btn-row sutra-chapnav">' +
+      '<button type="button" class="btn" data-sutra-ch="' + (n - 1) + '"' + (n <= 1 ? ' disabled' : '') + '>‹ 이전 분</button>' +
+      '<button type="button" class="btn" data-sutra-ch="' + (n + 1) + '"' + (n >= total ? ' disabled' : '') + '>다음 분 ›</button>' +
+      '</div>';
+  }
+  function diamondHtml() {
+    const D = SU.diamond;
+    if (!D) return '<p class="hint">금강경 자료를 불러오지 못했습니다.</p>';
+    const n = Math.max(1, Math.min(D.chapters.length, Number(state.sutraChapter) || 1));
+    const isKo = state.sutraEdition === 'ko';
+    const ch = D.chapters[n - 1];
+    let h = sutraBackHtml();
+    h += '<div class="chant-stage-head"><h2>금강경 <span class="sutra-hanja-title">' + esc(D.hanjaTitle) + '</span></h2></div>';
+    h += '<p class="chant-intro">' + esc(D.tagline) + '</p>';
+    h += '<div class="subtabs subtabs--2 sutra-edition" role="group" aria-label="금강경 보기">' +
+      '<button type="button" class="subtab" data-sutra-edition="orig" aria-pressed="' + (isKo ? 'false' : 'true') + '">원문 (독음)</button>' +
+      '<button type="button" class="subtab" data-sutra-edition="ko" aria-pressed="' + (isKo ? 'true' : 'false') + '">한글판</button>' +
+      '</div>';
+    if (isKo) {
+      const K = D.korean;
+      h += sutraLicenseHtml();
+      h += '<details class="sutra-toc"><summary>1~32분 목차</summary><div class="sutra-toc__grid">' + diamondTocHtml(n) + '</div></details>';
+      const kc = K.chapters[n - 1];
+      h += '<h3 class="chant-chapter">제' + n + '분 ' + esc(kc.name) + '</h3>';
+      h += '<div class="sutra-body">' + kc.paras.map(function (p) { return '<p class="sutra-line sutra-line--ko">' + esc(p) + '</p>'; }).join('') + '</div>';
+      h += diamondNavHtml(n, D.chapters.length);
+      h += sutraLicenseHtml();
+      return h;
+    }
+    h += sutraScriptHtml();
+    h += '<details class="sutra-toc"><summary>1~32분 목차</summary><div class="sutra-toc__grid">' + diamondTocHtml(n) + '</div></details>';
+    h += '<h3 class="chant-chapter">제' + n + '분 ' + esc(ch.name) + ' <span class="sutra-ch-hanja">' + esc(ch.hanja) + '</span></h3>';
+    h += '<div class="sutra-body">' + sutraLinesHtml(ch.lines) + '</div>';
+    h += diamondNavHtml(n, D.chapters.length);
+    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-source">출처: ' + esc(D.tagline) +
+      '<br><a href="' + D.sourceUrl + '" target="_blank" rel="noopener">' + esc(D.sourceLabel) + '</a></p>' +
+      '<p class="chant-note">' + esc(D.source) + '</p></div>';
+    return h;
+  }
+  function sinmyoLinesHtml() {
+    const S = CH.sinmyo;
+    if (!S) return '';
+    let h = '<div class="sutra-body">' + S.lines.map(function (l) { return '<p class="sutra-line sutra-line--ko">' + esc(l) + '</p>'; }).join('') + '</div>';
+    h += '<div class="sutra-body sutra-body--closing"><p class="sutra-line sutra-line--ko">' + esc(S.closing) + ' <span class="sutra-rep">' + (S.closingRepeat || 3) + '번</span></p></div>';
+    return h;
+  }
+  function cheonsuHtml() {
+    const Cc = CH.cheonsu;
+    if (!Cc) return '<p class="hint">천수경 자료를 불러오지 못했습니다.</p>';
+    let h = sutraBackHtml();
+    h += '<div class="chant-stage-head"><h2>' + esc(Cc.title) + ' <span class="sutra-hanja-title">' + esc(Cc.hanjaTitle) + '</span></h2></div>';
+    h += '<p class="chant-intro">' + esc(Cc.tagline) + '</p>';
+    h += sutraScriptHtml();
+    Cc.sections.forEach(function (sec) {
+      if (sec.ref === 'sinmyo') {
+        h += '<section class="sutra-sec"><h3 class="chant-chapter">신묘장구대다라니 <span class="sutra-ch-hanja">神妙章句大陀羅尼</span></h3>' + sinmyoLinesHtml() + '</section>';
+        return;
+      }
+      h += '<section class="sutra-sec"><h3 class="chant-chapter">' + esc(sec.title) +
+        (sec.hanja ? ' <span class="sutra-ch-hanja">' + esc(sec.hanja) + '</span>' : '') + '</h3>' +
+        '<div class="sutra-body">' + sutraLinesHtml(sec.lines) + '</div></section>';
+    });
+    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-note">' + esc(Cc.note) + '</p></div>';
+    return h;
+  }
+  function sinmyoHtml() {
+    const S = CH.sinmyo;
+    if (!S) return '<p class="hint">신묘장구대다라니 자료를 불러오지 못했습니다.</p>';
+    let h = sutraBackHtml();
+    h += '<div class="chant-stage-head"><h2>' + esc(S.title) + ' <span class="sutra-hanja-title">' + esc(S.hanjaTitle) + '</span></h2></div>';
+    h += '<p class="chant-intro">' + esc(S.tagline) + '</p>';
+    h += sinmyoLinesHtml();
+    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-note">' + esc(S.note) + '</p></div>';
+    return h;
+  }
+  function verseSutraHtml(id) {
+    const Cv = CH[id];
+    if (!Cv) return '<p class="hint">자료를 불러오지 못했습니다.</p>';
+    let h = sutraBackHtml();
+    h += '<div class="chant-stage-head"><h2>' + esc(Cv.title) + ' <span class="sutra-hanja-title">' + esc(Cv.hanjaTitle) + '</span></h2></div>';
+    h += '<p class="chant-intro">' + esc(Cv.tagline) + '</p>';
+    h += sutraScriptHtml();
+    if (Cv.titleLine) h += '<div class="sutra-body sutra-titleline">' + sutraPairHtml(Cv.titleLine) + '</div>';
+    h += '<div class="sutra-body">' + sutraLinesHtml(Cv.lines) + '</div>';
+    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-note">' + esc(Cv.note) + '</p></div>';
+    return h;
+  }
+  function renderSutraContent() {
+    const box = $('chantContent');
+    let h;
+    if (state.sutraId === 'diamond') h = diamondHtml();
+    else if (state.sutraId === 'cheonsu') h = cheonsuHtml();
+    else if (state.sutraId === 'sinmyo') h = sinmyoHtml();
+    else if (state.sutraId === 'yakchang' || state.sutraId === 'beopseong') h = verseSutraHtml(state.sutraId);
+    else h = sutraMenuHtml();
+    box.innerHTML = h;
+  }
+  function openSutra(id) {
+    state.sutraId = id;
+    state.sutraChapter = 1;
+    state.sutraScript = 'ko';
+    state.sutraEdition = 'orig';
+    renderChantContent();
+    window.scrollTo(0, 0);
   }
 
   function mnParaHtml(p) {
@@ -993,6 +1179,7 @@
 
   function renderChantContent() {
     renderChantTabs();
+    if (state.chantMode === 'sutra') { renderSutraContent(); return; }
     const day = state.chantDay, stage = state.chantStage;
     const st = STAGES.find(function (s) { return s.key === stage; }) || STAGES[0];
     const doneAt = getChant(day, stage);
@@ -1017,6 +1204,7 @@
   }
 
   function openChant(stage, day) {
+    state.chantMode = 'daily';
     if (stage) state.chantStage = stage;
     state.chantDay = day || C.todayStr();
     switchView('chant');
@@ -2532,7 +2720,13 @@
     });
     $('todayWriteBtn').addEventListener('click', function () { openJournal(C.todayStr()); });
 
-    // ----- 독송: 단계 탭 · 글씨 크기 -----
+    // ----- 독송: 갈래 탭 · 단계 탭 · 글씨 크기 -----
+    $('chantModeTabs').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-cmode]'); if (!b) return;
+      state.chantMode = b.getAttribute('data-cmode');
+      renderChantContent();
+      window.scrollTo(0, 0);
+    });
     $('chantTabs').addEventListener('click', function (e) {
       const b = e.target.closest('[data-stage]'); if (!b) return;
       state.chantStage = b.getAttribute('data-stage');
@@ -2547,6 +2741,37 @@
     // ----- 독송 본문 (위임) -----
     const chantBox = $('chantContent');
     chantBox.addEventListener('click', function (e) {
+      const st = e.target.closest('[data-sutra]');
+      if (st) { openSutra(st.getAttribute('data-sutra')); return; }
+      if (e.target.closest('[data-sutra-back]')) {
+        state.sutraId = null;
+        renderChantContent();
+        window.scrollTo(0, 0);
+        return;
+      }
+      const sed = e.target.closest('[data-sutra-edition]');
+      if (sed) {
+        state.sutraEdition = sed.getAttribute('data-sutra-edition');
+        renderChantContent();
+        window.scrollTo(0, 0);
+        return;
+      }
+      const ssc = e.target.closest('[data-sutra-script]');
+      if (ssc) {
+        state.sutraScript = ssc.getAttribute('data-sutra-script');
+        renderChantContent();
+        return;
+      }
+      const sch = e.target.closest('[data-sutra-ch]');
+      if (sch) {
+        const v = Number(sch.getAttribute('data-sutra-ch'));
+        const total = SU.diamond ? SU.diamond.chapters.length : 32;
+        if (!v || v < 1 || v > total) return;
+        state.sutraChapter = v;
+        renderChantContent();
+        window.scrollTo(0, 0);
+        return;
+      }
       const jump = e.target.closest('[data-mn10-jump]');
       if (jump) {
         const idx = jump.getAttribute('data-mn10-jump');

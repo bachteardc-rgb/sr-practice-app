@@ -6,7 +6,7 @@
   <title>수행일지</title>
   <meta name="description" content="개인용 수행일지 — 하루 한 장의 수행 기록, 독송 다섯 단계, 불교 재일·기일 달력, 축원카드와 발원문을 담았습니다.">
   <meta name="theme-color" content="#F2F6F2">
-  <link rel="manifest" href="manifest.webmanifest?v=15">
+  <link rel="manifest" href="manifest.webmanifest?v=16">
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=3">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="수행일지">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
   <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
 </head>
 <body>
@@ -61,6 +61,10 @@
   <!-- ======================= 독송 ======================= -->
   <section class="view" id="view-chant" aria-label="독송" hidden>
     <div class="chant-bar">
+      <div class="subtabs subtabs--2" id="chantModeTabs" role="group" aria-label="독송 갈래">
+        <button type="button" class="subtab" data-cmode="daily" aria-pressed="true">일일 독송</button>
+        <button type="button" class="subtab" data-cmode="sutra" aria-pressed="false">경전·다라니</button>
+      </div>
       <div class="subtabs subtabs--5" id="chantTabs" role="group" aria-label="독송 단계">
         <button type="button" class="subtab" data-stage="sangui" aria-pressed="true">삼귀의</button>
         <button type="button" class="subtab" data-stage="ogye" aria-pressed="false">오계</button>
@@ -510,8 +514,10 @@
 <script src="data/lunar.js"></script>
 <script src="data/texts.js?v=12"></script>
 <script src="data/mn10.js"></script>
+<script src="data/sutras.js?v=16"></script>
+<script src="data/chants.js?v=16"></script>
 <script src="calc.js"></script>
 <script src="store.js"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>
