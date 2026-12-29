@@ -6,7 +6,7 @@
   <title>수행일지</title>
   <meta name="description" content="개인용 수행일지 — 하루 한 장의 수행 기록, 독송 다섯 단계, 불교 재일·기일 달력, 축원카드와 발원문을 담았습니다.">
   <meta name="theme-color" content="#F2F6F2">
-  <link rel="manifest" href="manifest.webmanifest?v=5">
+  <link rel="manifest" href="manifest.webmanifest?v=6">
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=3">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="수행일지">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
   <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
 </head>
 <body>
@@ -435,13 +435,13 @@
     <input type="text" id="pfDharma" maxlength="30" autocomplete="off">
     <div class="sub-label">축원 종류</div>
     <div class="seg3" id="pfTypeGroup" role="group" aria-label="축원 종류">
-      <button type="button" class="seg-btn" data-ptype="생존축원" aria-pressed="true">생존축원</button>
+      <button type="button" class="seg-btn" data-ptype="생존축원" aria-pressed="true">축원</button>
       <button type="button" class="seg-btn" data-ptype="영가축원" aria-pressed="false">영가축원</button>
       <button type="button" class="seg-btn" data-ptype="복합" aria-pressed="false">복합</button>
     </div>
     <label class="sub-label" for="pfWish">축원 내용 · 소원 (선택)</label>
     <textarea id="pfWish" maxlength="1000" placeholder="축원카드에 크게 보여 줄 글을 적어 주세요."></textarea>
-    <label class="sub-label" for="pfAddr">주소 (선택 · 축원카드에는 표시하지 않음)</label>
+    <label class="sub-label" for="pfAddr">주소 (선택 · 축원카드에 표시)</label>
     <input type="text" id="pfAddr" maxlength="100" autocomplete="off">
     <label class="sub-label" for="pfMemo">메모 (선택)</label>
     <input type="text" id="pfMemo" maxlength="200" autocomplete="off">
@@ -453,14 +453,14 @@
   </div>
 </div>
 
-<!-- 축원 구성원(생존·영가) 추가·수정 -->
+<!-- 축원 구성원(축원·영가) 추가·수정 -->
 <div class="modal" id="modalPrayerPerson" hidden>
   <div class="modal__backdrop" data-close="ppers"></div>
   <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="ppTitle">
     <h2 id="ppTitle">구성원 추가</h2>
     <div class="sub-label">구분</div>
     <div class="seg2" id="ppKindGroup" role="group" aria-label="구분">
-      <button type="button" class="seg-btn" data-kind="alive" aria-pressed="true">생존</button>
+      <button type="button" class="seg-btn" data-kind="alive" aria-pressed="true">축원</button>
       <button type="button" class="seg-btn" data-kind="memorial" aria-pressed="false">영가</button>
     </div>
     <label class="sub-label" for="ppRelation">관계</label>
@@ -525,6 +525,6 @@
 <script src="data/mn10.js"></script>
 <script src="calc.js"></script>
 <script src="store.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

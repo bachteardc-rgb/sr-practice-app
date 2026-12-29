@@ -901,6 +901,7 @@
     return hay.indexOf(q) >= 0;
   }
   function typeCls(t) { return t === '영가축원' ? 'mem' : (t === '복합' ? 'both' : 'alive'); }
+  function typeLabel(t) { return (!t || t === '생존축원') ? '축원' : t; }
 
   function filteredPrayerFamilies(day, q, filter) {
     const query = String(q || '').trim().toLowerCase();
@@ -924,8 +925,8 @@
     const doneAt = getChant(day, CHANT_FAM + f.id);
     const memToday = memorialPeopleOn(day).filter(function (m) { return m.family_id === f.id; }).map(function (m) { return m.id; });
     let h = '<article class="prayer-card" data-pfam="' + esc(f.id) + '">';
-    h += '<div class="prayer-card__head"><div class="prayer-card__who"><span class="prayer-type prayer-type--' + typeCls(f.pray_type) + '">' + esc(f.pray_type || '축원') + '</span>' +
-      '<h3 class="prayer-card__name">' + esc(f.family_name) + '</h3>' +
+    h += '<div class="prayer-card__head"><div class="prayer-card__who"><span class="prayer-type prayer-type--' + typeCls(f.pray_type) + '">' + esc(typeLabel(f.pray_type)) + '</span>' +
+      (!f.address ? '<h3 class="prayer-card__name">' + esc(f.family_name) + '</h3>' : '') +
       (f.dharma_name ? '<div class="prayer-card__dharma">법명 ' + esc(f.dharma_name) + '</div>' : '') +
       (f.address ? '<div class="prayer-card__addr">' + esc(f.address) + '</div>' : '') + '</div>' +
       '<button type="button" class="prayer-done' + (doneAt ? ' is-done' : '') + '" data-pdone="' + esc(f.id) + '" aria-pressed="' + (doneAt ? 'true' : 'false') + '">' +
@@ -935,7 +936,7 @@
       h += '<ul class="prayer-people">' + ppl.map(function (p) {
         const isToday = memToday.indexOf(p.id) >= 0;
         return '<li class="pp-item pp-item--' + esc(p.kind) + (isToday ? ' is-today' : '') + '">' +
-          '<span class="pp-kind">' + (p.kind === 'memorial' ? '영가' : '생존') + '</span>' +
+          (p.kind === 'memorial' ? '<span class="pp-kind">영가</span>' : '') +
           '<span class="pp-name">' + (p.relation ? esc(p.relation) + ' ' : '') + '<b>' + esc(p.name) + '</b>' + (p.dharma_name ? ' <span class="pp-dharma">' + esc(p.dharma_name) + '</span>' : '') + '</span>' +
           '<span class="pp-date">' + esc(personDateLabel(p)) + (isToday ? ' · 오늘 기일' : '') + '</span></li>';
       }).join('') + '</ul>';
@@ -951,7 +952,7 @@
     const day = state.chantDay;
     let h = '';
     if (!state.prayerFamilies.length) {
-      h = '<div class="prayer-empty"><p>등록된 축원 가족이 없습니다.</p><p class="hint">「관리」 탭에서 가족과 생존·영가를 등록하면 이곳에 큰 글씨 축원카드가 나타납니다.</p>' +
+      h = '<div class="prayer-empty"><p>등록된 축원 가족이 없습니다.</p><p class="hint">「관리」 탭에서 가족과 축원·영가 대상을 등록하면 이곳에 큰 글씨 축원카드가 나타납니다.</p>' +
         '<button type="button" class="btn primary block" id="prayerEmptyAdd">첫 축원 가족 추가</button></div>';
     } else {
       const fams = filteredPrayerFamilies(day, state.chantPrayerQuery, state.chantPrayerFilter);
@@ -965,11 +966,11 @@
   }
 
   function chuwonHtml(day) {
-    let h = '<p class="chant-intro">생존과 영가의 이름을 부르며 마음을 모으는 축원입니다. 가족 카드마다 오늘의 「축원 완료」를 표시할 수 있습니다.</p>';
+    let h = '<p class="chant-intro">가족과 인연 있는 이들의 이름을 부르며 마음을 모으는 축원입니다. 가족 카드마다 오늘의 「축원 완료」를 표시할 수 있습니다.</p>';
     h += '<label class="sr-only" for="prayerChantSearch">축원 대상 검색</label>' +
       '<input type="text" id="prayerChantSearch" class="prayer-search" maxlength="40" placeholder="이름·법명으로 찾기" autocomplete="off" value="' + esc(state.chantPrayerQuery) + '">';
     h += '<div class="chips cols-4 prayer-filter" id="prayerFilter" role="group" aria-label="축원 카드 거르기">' +
-      [['all', '전체'], ['alive', '생존'], ['memorial', '영가'], ['today', '오늘 기일']].map(function (x) {
+      [['all', '전체'], ['alive', '축원'], ['memorial', '영가'], ['today', '오늘 기일']].map(function (x) {
         return '<button type="button" class="chip" data-pfilter="' + x[0] + '" aria-pressed="' + (state.chantPrayerFilter === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>';
       }).join('') + '</div>';
     h += '<div id="prayerList" class="prayer-list"></div>';
@@ -1988,12 +1989,12 @@
     box.innerHTML = fams.map(function (f) {
       const ppl = peopleOf(f.id);
       return '<div class="pm-item" data-pmfam="' + esc(f.id) + '">' +
-        '<div class="pm-head"><span class="prayer-type prayer-type--' + typeCls(f.pray_type) + '">' + esc(f.pray_type || '축원') + '</span> <b>' + esc(f.family_name) + '</b>' + (f.dharma_name ? ' <span class="pm-sub">법명 ' + esc(f.dharma_name) + '</span>' : '') + (f.is_active === false ? ' <span class="pill pill--muted">숨김</span>' : '') + '</div>' +
+        '<div class="pm-head"><span class="prayer-type prayer-type--' + typeCls(f.pray_type) + '">' + esc(typeLabel(f.pray_type)) + '</span> <b>' + esc(f.family_name) + '</b>' + (f.dharma_name ? ' <span class="pm-sub">법명 ' + esc(f.dharma_name) + '</span>' : '') + (f.is_active === false ? ' <span class="pill pill--muted">숨김</span>' : '') + '</div>' +
         (f.wish_text ? '<p class="pm-wish">' + escBr(f.wish_text) + '</p>' : '') +
         (f.address ? '<p class="pm-addr">주소: ' + esc(f.address) + '</p>' : '') +
         (f.memo ? '<p class="pm-addr">메모: ' + esc(f.memo) + '</p>' : '') +
         '<div class="pm-people">' + (ppl.length ? ppl.map(function (p) {
-          return '<div class="pm-person"><div class="pm-person__info"><span class="pp-kind">' + (p.kind === 'memorial' ? '영가' : '생존') + '</span> ' + (p.relation ? esc(p.relation) + ' ' : '') + '<b>' + esc(p.name) + '</b>' + (p.dharma_name ? ' · ' + esc(p.dharma_name) : '') + '<span class="pm-date">' + esc(personDateLabel(p)) + '</span></div>' +
+          return '<div class="pm-person"><div class="pm-person__info">' + (p.kind === 'memorial' ? '<span class="pp-kind">영가</span> ' : '') + (p.relation ? esc(p.relation) + ' ' : '') + '<b>' + esc(p.name) + '</b>' + (p.dharma_name ? ' · ' + esc(p.dharma_name) : '') + '<span class="pm-date">' + esc(personDateLabel(p)) + '</span></div>' +
             '<div class="pm-btns"><button type="button" class="btn sm" data-pperson-edit="' + esc(p.id) + '">수정</button><button type="button" class="btn sm danger" data-pperson-del="' + esc(p.id) + '">삭제</button></div></div>';
         }).join('') : '<p class="pm-empty">아직 구성원이 없습니다.</p>') + '</div>' +
         '<div class="btn-row btn-row--3">' +
@@ -2287,13 +2288,13 @@
     const rows = [head.map(csvCell).join(',')];
     sortedFamilies().forEach(function (f) {
       const ppl = peopleOf(f.id);
-      function famCells() { return [f.id, f.family_name, f.dharma_name || '', f.pray_type || '', f.wish_text || '', f.address || '', f.memo || '']; }
+      function famCells() { return [f.id, f.family_name, f.dharma_name || '', typeLabel(f.pray_type), f.wish_text || '', f.address || '', f.memo || '']; }
       if (!ppl.length) {
         rows.push(famCells().concat(['', '', '', '', '', '', '', '', '']).map(csvCell).join(','));
       } else {
         ppl.forEach(function (p) {
           rows.push(famCells().concat([
-            p.kind === 'memorial' ? '영가' : '생존', p.relation || '', p.name || '', p.dharma_name || '',
+            p.kind === 'memorial' ? '영가' : '축원', p.relation || '', p.name || '', p.dharma_name || '',
             p.lunar_solar === 'solar' ? '양력' : '음력', p.birth_or_memorial_month != null ? p.birth_or_memorial_month : '', p.birth_or_memorial_day != null ? p.birth_or_memorial_day : '',
             p.is_leap ? '윤달' : '', p.memo || ''
           ]).map(csvCell).join(','));
