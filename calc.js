@@ -167,6 +167,16 @@
   const CYCLE_ORDER = ['주기 중', '주기 전 7일', '평소'];
   const SWELL_LABELS = ['0 없음', '1 약간', '2 중간', '3 심함'];
   const SWELL_ORDER = SWELL_LABELS.slice();
+  const BOWEL_DEFS = [
+    { key: 'none', label: '없음', stage: '__bowel_none' },
+    { key: 'hard', label: '딱딱', stage: '__bowel_hard' },
+    { key: 'ok', label: '양호', stage: '__bowel_ok' },
+    { key: 'soft', label: '무름', stage: '__bowel_soft' },
+    { key: 'diarrhea', label: '설사', stage: '__bowel_diarrhea' }
+  ];
+  const BOWEL_PREFIX = '__bowel_';
+  const BOWEL_LABELS = BOWEL_DEFS.map(function (b) { return b.label; });
+  const BOWEL_ORDER = BOWEL_LABELS.slice();
 
   function wdKey(e) { return [weekdayName(e.day)]; }
   function timeKey(e) { return Array.isArray(e.times) ? e.times : []; }
@@ -339,6 +349,101 @@
     if (!(lv >= 0 && lv <= 3)) return [];
     return [SWELL_LABELS[lv]];
   }
+  // ---------- 배변 상태(5단계: 없음·딱딱·양호·무름·설사) · 장 불편도 ----------
+  // 하루의 독송 기록 표(state.chant[day])에서 __bowel_* 표식 1개를 찾아 상태 라벨로 돌려준다. 표식이 없으면 null(미기록).
+  function bowelStatusFromMap(dayMap) {
+    if (!dayMap || typeof dayMap !== 'object') return null;
+    for (let i = 0; i < BOWEL_DEFS.length; i++) if (dayMap[BOWEL_DEFS[i].stage]) return BOWEL_DEFS[i].label;
+    return null;
+  }
+  function bowelStageOf(label) {
+    for (let i = 0; i < BOWEL_DEFS.length; i++) if (BOWEL_DEFS[i].label === label) return BOWEL_DEFS[i].stage;
+    return '';
+  }
+  // 배변 기록이 있는 날만 날짜 오름차순으로 [{day, status}]
+  function bowelRecordList(chant) {
+    const out = [];
+    Object.keys(chant || {}).sort().forEach(function (d) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      const s = bowelStatusFromMap(chant[d]);
+      if (s) out.push({ day: d, status: s });
+    });
+    return out;
+  }
+  // 장 불편도(0~2): 양호 0 / 딱딱·무름 1 / 설사 2 / 없음은 단독이면 1, 직전 날부터 이어진 연속 2일 이상이면 2.
+  // 미기록 날은 넣지 않으며, 미기록 날이 끼면 연속 '없음'도 끊긴다.
+  function bowelDiscomfortMap(chant) {
+    const out = {};
+    let prevNone = '';
+    let run = 0;
+    bowelRecordList(chant).forEach(function (it) {
+      if (it.status === '없음') {
+        run = (prevNone && diffDays(prevNone, it.day) === 1) ? (run + 1) : 1;
+        prevNone = it.day;
+        out[it.day] = run >= 2 ? 2 : 1;
+      } else {
+        prevNone = ''; run = 0;
+        out[it.day] = it.status === '양호' ? 0 : (it.status === '설사' ? 2 : 1);
+      }
+    });
+    return out;
+  }
+  // 연속 '없음' 일수: current(오늘 기록이 '없음'이면 오늘까지, 오늘 미기록이면 어제까지) · max(최장)
+  function bowelNoneStreaks(chant, today) {
+    const t = today || todayStr();
+    const recs = bowelRecordList(chant);
+    const runEnd = {};
+    const statusByDay = {};
+    let prev = ''; let run = 0; let max = 0;
+    recs.forEach(function (it) {
+      statusByDay[it.day] = it.status;
+      if (it.status === '없음') {
+        run = (prev && diffDays(prev, it.day) === 1) ? (run + 1) : 1;
+        prev = it.day;
+        runEnd[it.day] = run;
+        if (run > max) max = run;
+      } else { prev = ''; run = 0; }
+    });
+    let current = 0;
+    if (statusByDay[t] === '없음') current = runEnd[t] || 0;
+    else if (statusByDay[t] == null) current = runEnd[addDays(t, -1)] || 0;
+    return { current: current, max: max };
+  }
+  function bowelKey(e) {
+    const s = e && e._bowel_status;
+    return (s && BOWEL_LABELS.indexOf(s) >= 0) ? [s] : [];
+  }
+  // 배변 분석: 기록 일수·양호 비율·5단계별(기록 일수·평균 달성률·평균 통증·평균 붓기·평균 수면)·주기 단계별 배변 건수
+  function bowelAnalysis(entries, goals) {
+    const list = (Array.isArray(entries) ? entries : []).filter(function (e) { return e && BOWEL_LABELS.indexOf(e._bowel_status) >= 0; });
+    function avgOf(arr, get) {
+      const vals = [];
+      arr.forEach(function (e) { const v = get(e); if (v != null && v !== '' && isFinite(Number(v))) vals.push(Number(v)); });
+      const m = mean(vals);
+      return m == null ? null : round1(m);
+    }
+    const states = BOWEL_LABELS.map(function (label) {
+      const arr = list.filter(function (e) { return e._bowel_status === label; });
+      const rated = [];
+      arr.forEach(function (e) { const r = dayRate(goals, e); if (r != null) rated.push(r); });
+      return {
+        key: label, n: arr.length,
+        rate: rated.length ? mean(rated) : null,
+        avgPain: avgOf(arr, function (e) { return e.pain_level; }),
+        avgSwell: avgOf(arr, function (e) { return e._swelling_level; }),
+        avgSleep: avgOf(arr, function (e) { return e.sleep_hours; })
+      };
+    });
+    const okN = (states.find(function (s) { return s.key === '양호'; }) || {}).n || 0;
+    const stages = ['주기 중', '주기 전 7일', '평소'];
+    const hasCycle = list.some(function (e) { return stages.indexOf(e._cycle_stage) >= 0; });
+    const cycle = hasCycle ? stages.map(function (st) {
+      const arr = list.filter(function (e) { return e._cycle_stage === st; });
+      function cnt(labels) { return arr.filter(function (e) { return labels.indexOf(e._bowel_status) >= 0; }).length; }
+      return { key: st, total: arr.length, ok: cnt(['양호']), hard: cnt(['딱딱']), softDiarrhea: cnt(['무름', '설사']), none: cnt(['없음']) };
+    }) : null;
+    return { recorded: list.length, goodPct: list.length ? Math.round(okN / list.length * 100) : null, states: states, cycle: cycle };
+  }
   // 주기 3단계별 비교: 기록 일수·평균 달성률·평균 통증·평균 붓기·평균 수면·자주 나온 기분/컨디션
   function cycleCompare(entries, goals) {
     const list = Array.isArray(entries) ? entries : [];
@@ -396,7 +501,8 @@
       { id: 'pain', title: '통증 강도', classify: painKey, order: PAIN_ORDER },
       { id: 'med', title: '약 복용', classify: medKey, order: MED_ORDER },
       { id: 'cycle', title: '주기', classify: cycleKey, order: CYCLE_ORDER },
-      { id: 'swelling', title: '붓기 정도', classify: swellKey, order: SWELL_ORDER }
+      { id: 'swelling', title: '붓기 정도', classify: swellKey, order: SWELL_ORDER },
+      { id: 'bowel', title: '배변 상태', classify: bowelKey, order: BOWEL_ORDER }
     ];
   }
   // 하위 그룹이 minN일 이상인 묶음 중 최고 평균 − 최저 평균 격차가 큰 순서로 상위 limit개
@@ -452,7 +558,8 @@
     { id: 'humidity', label: '습도(%)', get: function (e) { const w = e.weather || {}; return (w.ok && w.humidity != null) ? w.humidity : null; } },
     { id: 'pm25', label: '미세먼지(PM2.5)', get: function (e) { const w = e.weather || {}; return (w.ok && w.pm25 != null) ? w.pm25 : null; } },
     { id: 'pain', label: '통증 강도(0~3)', get: function (e) { return (e.pain_level != null && e.pain_level !== '') ? e.pain_level : null; } },
-    { id: 'swelling', label: '붓기 정도(0~3)', get: function (e) { return (e && e._swelling_level != null && e._swelling_level !== '') ? e._swelling_level : null; } }
+    { id: 'swelling', label: '붓기 정도(0~3)', get: function (e) { return (e && e._swelling_level != null && e._swelling_level !== '') ? e._swelling_level : null; } },
+    { id: 'bowel', label: '장 불편도(0~2)', get: function (e) { return (e && e._bowel_discomfort != null && e._bowel_discomfort !== '') ? e._bowel_discomfort : null; } }
   ];
   function correlations(entries, goals, minN) {
     const min = minN == null ? 7 : minN;
@@ -507,6 +614,10 @@
     CYCLE_ORDER: CYCLE_ORDER, SWELL_LABELS: SWELL_LABELS, SWELL_ORDER: SWELL_ORDER,
     mean: mean, normCycleDays: normCycleDays, cycleRuns: cycleRuns, cycleSummary: cycleSummary,
     activeRunOn: activeRunOn, cycleStageOn: cycleStageOn, cycleKey: cycleKey, swellKey: swellKey,
-    cycleCompare: cycleCompare
+    cycleCompare: cycleCompare,
+    BOWEL_DEFS: BOWEL_DEFS, BOWEL_PREFIX: BOWEL_PREFIX, BOWEL_LABELS: BOWEL_LABELS, BOWEL_ORDER: BOWEL_ORDER,
+    bowelStatusFromMap: bowelStatusFromMap, bowelStageOf: bowelStageOf, bowelRecordList: bowelRecordList,
+    bowelDiscomfortMap: bowelDiscomfortMap, bowelNoneStreaks: bowelNoneStreaks, bowelKey: bowelKey,
+    bowelAnalysis: bowelAnalysis
   };
 })();

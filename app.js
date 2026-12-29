@@ -16,6 +16,7 @@
   const SWELL_LABELS = C.SWELL_LABELS || ['0 없음', '1 약간', '2 중간', '3 심함'];
   const CYCLE_STAGE = '__cycle';
   const SWELL_PREFIX = '__swell_';
+  const BOWEL_CLASS = { '없음': 'none', '딱딱': 'hard', '양호': 'ok', '무름': 'soft', '설사': 'diarrhea' };
   const SAMPLE_MIN = 5;
   const FS_KEY = 'sr_fontsize';
   const STAGES = TX.STAGES;
@@ -790,18 +791,49 @@
     if (changed) persistCache();
     return changed;
   }
-  // 분석에 넘길 사본에 주기 단계·붓기 정도를 얹는다 (원본 state.days 는 건드리지 않음)
-  function enrichEntry(e, cyc) {
+  // ---------- 배변 상태 (독송 기록 표에 숨김 표식 __bowel_* 로 저장 — 독송 5단계 집계와 분리) ----------
+  function getBowelStatus(day) { return C.bowelStatusFromMap(state.chant[day]); }
+  // 배변 상태는 1단계만 남기고 나머지 __bowel_* 는 지운다. null(미기록)이면 모두 지운다.
+  function setBowelStatus(day, label) {
+    const want = label ? C.bowelStageOf(label) : '';
+    let changed = false;
+    (C.BOWEL_DEFS || []).forEach(function (b) {
+      const has = !!getChant(day, b.stage);
+      const on = (b.stage === want);
+      if (on && !has) {
+        const at = nowIso();
+        (state.chant[day] = state.chant[day] || {})[b.stage] = at;
+        enqueue('save_chant', { day: day, stage: b.stage, done: true, done_at: at });
+        changed = true;
+      } else if (!on && has) {
+        delete state.chant[day][b.stage];
+        if (!Object.keys(state.chant[day]).length) delete state.chant[day];
+        enqueue('save_chant', { day: day, stage: b.stage, done: false });
+        changed = true;
+      }
+    });
+    if (changed) persistCache();
+    return changed;
+  }
+  function bowelInfoNow() {
+    return { discomfort: C.bowelDiscomfortMap(state.chant || {}) };
+  }
+  // 분석에 넘길 사본에 주기 단계·붓기 정도·배변 상태를 얹는다 (원본 state.days 는 건드리지 않음)
+  function enrichEntry(e, cyc, bowel) {
     if (!e) return e;
     const summary = cyc || cycleSummaryNow();
+    const b = bowel || bowelInfoNow();
     return Object.assign({}, e, {
       _cycle_stage: C.cycleStageOn(e.day, summary.days, summary),
-      _swelling_level: getSwellLevel(e.day)
+      _swelling_level: getSwellLevel(e.day),
+      _bowel_status: getBowelStatus(e.day),
+      _bowel_discomfort: (b.discomfort && b.discomfort[e.day] != null) ? b.discomfort[e.day] : null
     });
   }
   function enrichedEntries() {
     const cyc = cycleSummaryNow();
-    return Object.keys(state.days).sort().map(function (d) { return enrichEntry(state.days[d], cyc); });
+    const bowel = bowelInfoNow();
+    return Object.keys(state.days).sort().map(function (d) { return enrichEntry(state.days[d], cyc, bowel); });
   }
 
   // ==========================================================================
@@ -836,6 +868,8 @@
     }
     const swLv = getSwellLevel(e.day);
     if (swLv > 0) kv('붓기', esc(SWELL_LABELS[swLv] || ''));
+    const bw = getBowelStatus(e.day);
+    if (bw) kv('배변', '<span class="bpill bpill--' + (BOWEL_CLASS[bw] || 'none') + '">' + esc(bw) + '</span>');
     if (!(opts && opts.skipCycle) && getCycle(e.day)) kv('주기', '<span class="pill pill--cycle">주기 중</span>');
     if (e.med_taken || e.med_memo) kv('약', (e.med_taken ? '복용함' : '복용 안 함') + (e.med_memo ? ' · ' + esc(e.med_memo) : ''));
     if (e.sleep_hours != null && e.sleep_hours !== '') kv('수면', fmtNum(e.sleep_hours) + '시간');
@@ -1447,7 +1481,7 @@
   function blankForm(day) {
     return {
       day: day, mainEvent: '', tags: [], mood: '', condition: '',
-      painLevel: 0, painParts: [], swellLevel: 0, medTaken: false, medMemo: '',
+      painLevel: 0, painParts: [], swellLevel: 0, bowel: null, medTaken: false, medMemo: '',
       sleep: '', caffeine: 0, times: [], placeChip: '', placeOther: '', values: {}
     };
   }
@@ -1470,6 +1504,7 @@
     f.values = {};
     Object.keys(e.values || {}).forEach(function (k) { f.values[k] = Number(e.values[k]) || 0; });
     f.swellLevel = 0;
+    f.bowel = null;
     return f;
   }
   function hasDraftContent(d) {
@@ -1480,13 +1515,14 @@
     return !!(String(e.main_event || '').trim() || (e.event_tags && e.event_tags.length) || e.mood || e.condition ||
       Number(e.pain_level) > 0 || (e.pain_parts && e.pain_parts.length) || e.med_taken || e.med_memo ||
       (e.sleep_hours != null && e.sleep_hours !== '') || Number(e.caffeine_cups) > 0 ||
-      (e.times && e.times.length) || e.place || anyVal || Number(d.swell) > 0);
+      (e.times && e.times.length) || e.place || anyVal || Number(d.swell) > 0 || !!d.bowel);
   }
   function formFromDraft(d) {
     const f = formFromEntry(Object.assign({ day: d.day }, d.e || {}));
     f.values = {};
     Object.keys(d.values || {}).forEach(function (k) { f.values[k] = Number(d.values[k]) || 0; });
     f.swellLevel = d.swell != null ? (Math.round(Number(d.swell)) || 0) : 0;
+    f.bowel = d.bowel || null;
     return f;
   }
   function showDraftNote(ts) {
@@ -1499,7 +1535,7 @@
     if (!form || !dirty || !state.ready) return;
     let col;
     try { col = collectForm(); } catch (e) { return; }
-    const d = { day: state.editDay, ts: Date.now(), e: col.e, values: col.values, swell: form.swellLevel || 0 };
+    const d = { day: state.editDay, ts: Date.now(), e: col.e, values: col.values, swell: form.swellLevel || 0, bowel: form.bowel || null };
     S.saveDraft(state.editDay, d);
     showDraftNote(d.ts);
   }
@@ -1554,6 +1590,8 @@
     if (!form) form = entry ? formFromEntry(entry) : blankForm(day);
     if (draftRestored && draft && draft.swell != null) form.swellLevel = Math.round(Number(draft.swell)) || 0;
     else form.swellLevel = getSwellLevel(day);
+    if (draftRestored && draft && draft.bowel !== undefined) form.bowel = draft.bowel || null;
+    else form.bowel = getBowelStatus(day);
     manualOpen = false; manualQuery = ''; manualResults = []; manualMsg = '';
     if (entry && entry.weather && entry.weather.ok) {
       weatherState = { data: entry.weather, source: 'saved', loading: false, error: '' };
@@ -1587,6 +1625,7 @@
     syncPressed('condChips', 'cond', function (v) { return form.condition === v; });
     syncPressed('painLevelChips', 'level', function (v) { return String(form.painLevel) === v; });
     syncPressed('swellChips', 'swell', function (v) { return String(form.swellLevel) === v; });
+    syncPressed('bowelChips', 'bowel', function (v) { return form.bowel === v; });
     syncPressed('timeChips', 'time', function (v) { return form.times.indexOf(v) >= 0; });
     syncPlaceUI();
 
@@ -1925,6 +1964,7 @@
     persistCache();
     enqueue('save_day', { day: state.editDay, entry: saved, values: col.values });
     setSwellLevel(state.editDay, form.swellLevel);
+    setBowelStatus(state.editDay, form.bowel);
     $('deleteDayBtn').hidden = false;
     updateDayRatePill();
     updateSaveState();
@@ -2208,6 +2248,54 @@
     $('anCycle').innerHTML = h;
   }
 
+  // ---------- 장·배변 상태 분석 ----------
+  function renderBowelAnalysis(entries) {
+    const today = C.todayStr();
+    const ba = C.bowelAnalysis(entries, state.goals);
+    const stre = C.bowelNoneStreaks(state.chant || {}, today);
+    let h = '<div class="card__head"><h2>장·배변 상태 분석</h2><span class="rate-pill">기록 ' + ba.recorded + '일</span></div>';
+    if (!ba.recorded) {
+      h += '<p class="group-empty">배변 상태를 기록한 날이 아직 없습니다. 일지 → 기록의 「배변 상태」에서 고르면 여기에 분석이 쌓입니다.</p>';
+      $('anBowel').innerHTML = h;
+      return;
+    }
+    h += '<div class="an-summary"><p class="an-summary__line">기록 <b>' + ba.recorded + '일</b> · 양호 <b>' + ba.goodPct + '%</b> · 현재 연속 없음 <b>' + stre.current + '일</b> · 최장 <b>' + stre.max + '일</b></p></div>';
+    h += '<div class="bowel-counts" role="list" aria-label="배변 5단계 건수">' + ba.states.map(function (s) {
+      return '<div class="bowel-count" role="listitem"><span class="bowel-dot bdot--' + (BOWEL_CLASS[s.key] || 'none') + '" aria-hidden="true"></span>' +
+        '<span class="bowel-count__k">' + esc(s.key) + '</span><b class="bowel-count__v">' + s.n + '일</b></div>';
+    }).join('') + '</div>';
+    h += '<div class="bowel-states">' + ba.states.filter(function (s) { return s.n > 0; }).map(function (s) {
+      return '<div class="bowel-state">' +
+        '<div class="bowel-state__head"><span class="bowel-dot bdot--' + (BOWEL_CLASS[s.key] || 'none') + '" aria-hidden="true"></span>' +
+        '<span class="bowel-state__name">' + esc(s.key) + '</span><span class="rate-pill">기록 ' + s.n + '일</span></div>' +
+        '<dl class="cyc-grid">' +
+          '<div class="cyc-m"><dt>평균 달성률</dt><dd>' + pct(s.rate) + '</dd></div>' +
+          '<div class="cyc-m"><dt>평균 통증</dt><dd>' + (s.avgPain == null ? '–' : s.avgPain.toFixed(1)) + '</dd></div>' +
+          '<div class="cyc-m"><dt>평균 붓기</dt><dd>' + (s.avgSwell == null ? '–' : s.avgSwell.toFixed(1)) + '</dd></div>' +
+          '<div class="cyc-m"><dt>평균 수면</dt><dd>' + (s.avgSleep == null ? '–' : (fmtNum(s.avgSleep) + '시간')) + '</dd></div>' +
+        '</dl></div>';
+    }).join('') + '</div>';
+    const cyc = cycleSummaryNow(today);
+    if (cyc.count >= 2 && ba.cycle) {
+      h += '<h3 class="bowel-sub">주기 단계별 배변</h3><div class="bowel-cycle">' + ba.cycle.map(function (r) {
+        const isOn = r.key === '주기 중';
+        const body = r.total
+          ? '<dl class="cyc-grid bowel-cycle__grid">' +
+              '<div class="cyc-m"><dt>양호</dt><dd>' + r.ok + '일</dd></div>' +
+              '<div class="cyc-m"><dt>딱딱</dt><dd>' + r.hard + '일</dd></div>' +
+              '<div class="cyc-m"><dt>무름·설사</dt><dd>' + r.softDiarrhea + '일</dd></div>' +
+              '<div class="cyc-m"><dt>없음</dt><dd>' + r.none + '일</dd></div>' +
+            '</dl>'
+          : '<p class="hint cyc-empty">이 단계에 배변 기록이 없습니다.</p>';
+        return '<div class="cyc-stage' + (isOn ? ' cyc-stage--on' : '') + '">' +
+          '<div class="cyc-stage__head"><span class="cyc-stage__name' + (isOn ? ' cyc-stage__name--on' : '') + '">' + esc(r.key) + '</span>' +
+          '<span class="rate-pill">배변 기록 ' + r.total + '일</span></div>' + body + '</div>';
+      }).join('') + '</div>';
+    }
+    h += '<p class="chart-note">미기록 날은 통계에서 제외됩니다. 장 불편도(0~2): 양호 0 · 딱딱/무름/단독 없음 1 · 설사/연속 없음 2.</p>';
+    $('anBowel').innerHTML = h;
+  }
+
   function renderAnalysis() {
     const today = C.todayStr();
     const ym = today.slice(0, 7);
@@ -2265,6 +2353,7 @@
 
     renderFactors(entries);
     renderCycleCompare(entries);
+    renderBowelAnalysis(entries);
     renderTrend();
 
     const blocks = [
@@ -2282,9 +2371,10 @@
       { title: '통증 강도별 달성률', stats: C.groupStats(entries, state.goals, C.painKey, C.PAIN_ORDER) },
       { title: '약 복용별 달성률', stats: C.groupStats(entries, state.goals, C.medKey, C.MED_ORDER) },
       { title: '주기별 달성률', stats: C.groupStats(entries, state.goals, C.cycleKey, C.CYCLE_ORDER) },
-      { title: '붓기 정도별 달성률', stats: C.groupStats(entries, state.goals, C.swellKey, C.SWELL_ORDER) }
+      { title: '붓기 정도별 달성률', stats: C.groupStats(entries, state.goals, C.swellKey, C.SWELL_ORDER) },
+      { title: '배변 상태별 달성률', stats: C.groupStats(entries, state.goals, C.bowelKey, C.BOWEL_ORDER) }
     ];
-    const groups = [[0, 1], [2, 3], [4, 5], [6, 7], [8], [9, 10], [11, 12], [13, 14]];
+    const groups = [[0, 1], [2, 3], [4, 5], [6, 7], [8], [9, 10], [11, 12], [13, 14, 15]];
     $('anGroups').innerHTML = groups.map(function (idx) {
       return '<section class="card">' + idx.map(function (i) { return renderGroupBlock(blocks[i]); }).join('') + '</section>';
     }).join('');
@@ -3197,6 +3287,13 @@
       const b = e.target.closest('[data-swell]'); if (!b) return;
       form.swellLevel = Number(b.getAttribute('data-swell')) || 0;
       syncPressed('swellChips', 'swell', function (v) { return String(form.swellLevel) === v; });
+      markDirty();
+    });
+    $('bowelChips').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-bowel]'); if (!b) return;
+      const v = b.getAttribute('data-bowel');
+      form.bowel = (form.bowel === v) ? null : v;
+      syncPressed('bowelChips', 'bowel', function (x) { return form.bowel === x; });
       markDirty();
     });
     $('cycleToggleBtn').addEventListener('click', function () {
