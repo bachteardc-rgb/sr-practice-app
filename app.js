@@ -853,7 +853,10 @@
   }
 
   function mnParaHtml(p) {
-    return '<p class="chant-p">' + (p.ref ? '<span class="mn10-ref">' + esc(p.ref) + '</span> ' : '') + esc(p.text) + '</p>';
+    const formatted = esc(p.text)
+      .replace(/([.?？][”’]?\d*)\s+(?!(?:라고|하고|하는|라는|하며|이라))/g, '$1<br>')
+      .replace(/다\.(?=그러면)/g, '다.<br>');
+    return '<p class="chant-line mn10-line">' + (p.ref ? '<span class="mn10-ref">' + esc(p.ref) + '</span> ' : '') + formatted + '</p>';
   }
 
   function sanguiHtml() {
@@ -984,11 +987,9 @@
       h += '<article class="balwon-poem">' +
         '<div class="balwon-head"><span class="balwon-label">' + esc(pm.label) + '</span><h3 class="balwon-title">' + esc(pm.title) + '</h3></div>' +
         '<div class="chant-stanza">' + pm.paras.map(function (p) { return '<p class="chant-line">' + escBr(p) + '</p>'; }).join('') + '</div>' +
-        '<button type="button" class="btn sm balwon-img-btn" data-balwon-img="' + esc(pm.id) + '" aria-expanded="false" aria-controls="balwon-img-' + esc(pm.id) + '">원본 이미지 보기</button>' +
-        '<figure class="balwon-figure" id="balwon-img-' + esc(pm.id) + '" hidden><img src="' + esc(pm.image) + '" alt="' + esc(pm.alt) + '" loading="lazy"></figure>' +
       '</article>';
     });
-    h += '<p class="chant-note">원문은 첨부받은 발원문 그대로 수록했습니다. 「원본 이미지 보기」로 전체 글을 그대로 볼 수 있습니다.</p>';
+    h += '<p class="chant-note">원문은 첨부받은 발원문 그대로 수록했습니다.</p>';
     return h;
   }
 
@@ -2509,18 +2510,6 @@
       const pd = e.target.closest('[data-pdone]');
       if (pd) { toggleChant(state.chantDay, CHANT_FAM + pd.getAttribute('data-pdone')); return; }
       if (e.target.closest('#prayerEmptyAdd')) { openFamilyModal(null); return; }
-      const bi = e.target.closest('[data-balwon-img]');
-      if (bi) {
-        const id = bi.getAttribute('data-balwon-img');
-        const fig = $('balwon-img-' + id);
-        if (fig) {
-          fig.hidden = !fig.hidden;
-          const openNow = !fig.hidden;
-          bi.setAttribute('aria-expanded', openNow ? 'true' : 'false');
-          bi.textContent = openNow ? '원본 이미지 접기' : '원본 이미지 보기';
-        }
-        return;
-      }
     });
     chantBox.addEventListener('input', function (e) {
       if (e.target && e.target.id === 'prayerChantSearch') {

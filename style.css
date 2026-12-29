@@ -564,9 +564,11 @@ html[data-fs="150"] .subtabs--5 .subtab { font-size: clamp(13px, 3.3vw, 15px); l
 .chant-stage-head h2 { margin: 0; font-family: var(--serif); font-size: 1.4rem; }
 .chant-intro { font-size: .95rem; color: var(--muted); margin: 0 0 12px; line-height: 1.55; }
 .chant-stanza { display: grid; gap: 12px; margin: 0 0 8px; }
-.chant-line { margin: 0; font-family: var(--serif); font-size: 1.22rem; font-weight: 600; line-height: 1.85; letter-spacing: .01em; }
+.chant-line { margin: 0; font-family: var(--serif); font-size: 1.22rem; font-weight: 600; line-height: 1.85; letter-spacing: .01em; word-break: keep-all; }
 .chant-p { margin: 0 0 12px; font-size: 1.08rem; line-height: 1.85; }
 .chant-p:last-child { margin-bottom: 0; }
+.mn10-line { margin: 0 0 14px; }
+.mn10-line:last-child { margin-bottom: 0; }
 .chant-sourcebox { background: #F7FAF7; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
 .chant-sourcebox--foot { margin-top: 14px; margin-bottom: 0; }
 .chant-source { font-size: .875rem; color: var(--muted); margin: 0; line-height: 1.5; word-break: keep-all; }
@@ -660,9 +662,6 @@ html[data-fs="150"] .btn.is-done { font-size: .9rem; }
 .balwon-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .balwon-label { font-size: .875rem; font-weight: 700; color: #fff; background: var(--accent); border-radius: 8px; padding: 1px 8px; white-space: nowrap; }
 .balwon-title { margin: 0; font-family: var(--serif); font-size: 1.25rem; font-weight: 700; }
-.balwon-img-btn { margin: 4px 0 8px; }
-.balwon-figure { margin: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #fff; }
-.balwon-figure img { display: block; width: 100%; height: auto; }
 
 /* ---------- 달력 ---------- */
 .cal-legend { font-size: .875rem; color: var(--muted); line-height: 1.6; margin: 0 2px 10px; }
