@@ -2173,8 +2173,49 @@
   }
   function updatePpDateUi() {
     $('ppDateLabel').textContent = ppKind === 'memorial' ? '기일 (음력/양력)' : '생일 (선택)';
+    const bh = $('ppBatchDateHead');
+    if (bh) bh.textContent = ppKind === 'memorial' ? '기일 (필수)' : '생일 (선택)';
     $('ppLeap').disabled = (ppLs !== 'lunar');
     if (ppLs !== 'lunar') $('ppLeap').checked = false;
+  }
+  function makeBatchRowHtml(n) {
+    return '<div class="pp-batch-row" data-brow="' + n + '">' +
+      '<div class="pp-batch-main">' +
+        '<input type="text" data-bdate maxlength="18" placeholder="예: 3/15" aria-label="' + n + '번 생일 또는 기일" autocomplete="off">' +
+        '<input type="text" data-bname maxlength="30" placeholder="이름 ' + n + '" aria-label="' + n + '번 이름" autocomplete="off">' +
+        '<button type="button" class="pp-batch-more" data-bmore aria-expanded="false" aria-label="' + n + '번 세부 입력 펼치기" title="관계·법명·메모">▾</button>' +
+      '</div>' +
+      '<div class="pp-batch-extra" hidden>' +
+        '<div class="pp-batch-extra-2">' +
+          '<input type="text" data-brel maxlength="20" placeholder="관계 (선택)" aria-label="' + n + '번 관계" autocomplete="off">' +
+          '<input type="text" data-bdharma maxlength="30" placeholder="법명 (선택)" aria-label="' + n + '번 법명" autocomplete="off">' +
+        '</div>' +
+        '<input type="text" data-bmemo maxlength="200" placeholder="메모 (선택)" aria-label="' + n + '번 메모" autocomplete="off">' +
+      '</div>' +
+    '</div>';
+  }
+  function parseShortDate(raw) {
+    const s = String(raw || '').trim();
+    if (!s) return { ok: true, empty: true };
+    let ls = 'lunar';
+    let leap = false;
+    let body = s;
+    if (/^(양력?|solar)\s*/i.test(body)) { ls = 'solar'; body = body.replace(/^(양력?|solar)\s*/i, ''); }
+    else if (/^(음력?|lunar)\s*/i.test(body)) { ls = 'lunar'; body = body.replace(/^(음력?|lunar)\s*/i, ''); }
+    if (/^윤달?\s*/.test(body)) { leap = true; body = body.replace(/^윤달?\s*/, ''); }
+    if (ls === 'solar' && leap) return { ok: false, msg: '양력에는 윤달을 쓸 수 없어요.' };
+    const m = body.match(/^(\d{1,2})\s*[./\-\s월]\s*(\d{1,2})\s*일?$/);
+    if (!m) return { ok: false, msg: '날짜는 3/15, 양 3/15, 윤 3/15처럼 적어 주세요.' };
+    const month = Number(m[1]), day = Number(m[2]);
+    if (month < 1 || month > 12) return { ok: false, msg: '월은 1~12 사이여야 합니다.' };
+    if (day < 1) return { ok: false, msg: '일은 1 이상이어야 합니다.' };
+    if (ls === 'lunar') {
+      if (day > 30) return { ok: false, msg: '음력 날짜는 1~30일 사이여야 합니다.' };
+    } else {
+      const maxD = new Date(2000, month, 0).getDate();
+      if (day > maxD) return { ok: false, msg: month + '월은 1~' + maxD + '일 사이여야 합니다.' };
+    }
+    return { ok: true, empty: false, ls: ls, is_leap: ls === 'lunar' ? leap : false, month: month, day: day };
   }
   function openPersonModal(familyId, personId) {
     editingPersonFamilyId = familyId;
@@ -2182,22 +2223,81 @@
     const p = personId ? state.prayerPeople.find(function (x) { return x.id === personId; }) : null;
     $('ppTitle').textContent = p ? '구성원 수정' : '구성원 추가';
     setPpKind(p ? p.kind : 'alive');
-    setPpLs(p && p.lunar_solar === 'solar' ? 'solar' : 'lunar');
-    $('ppRelation').value = p ? (p.relation || '') : '';
-    $('ppName').value = p ? (p.name || '') : '';
-    $('ppDharma').value = p ? (p.dharma_name || '') : '';
-    $('ppMonth').value = (p && p.birth_or_memorial_month != null) ? p.birth_or_memorial_month : '';
-    $('ppDay').value = (p && p.birth_or_memorial_day != null) ? p.birth_or_memorial_day : '';
-    $('ppLeap').checked = !!(p && p.is_leap);
-    $('ppMemo').value = p ? (p.memo || '') : '';
     $('ppError').hidden = true;
-    $('modalPrayerPerson').hidden = false;
-    setTimeout(function () { $('ppName').focus(); }, 30);
+    if (p) {
+      $('ppBatchBox').hidden = true;
+      $('ppSingleBox').hidden = false;
+      $('ppSave').textContent = '저장';
+      setPpLs(p.lunar_solar === 'solar' ? 'solar' : 'lunar');
+      $('ppRelation').value = p.relation || '';
+      $('ppName').value = p.name || '';
+      $('ppDharma').value = p.dharma_name || '';
+      $('ppMonth').value = p.birth_or_memorial_month != null ? p.birth_or_memorial_month : '';
+      $('ppDay').value = p.birth_or_memorial_day != null ? p.birth_or_memorial_day : '';
+      $('ppLeap').checked = !!p.is_leap;
+      $('ppMemo').value = p.memo || '';
+      $('modalPrayerPerson').hidden = false;
+      setTimeout(function () { $('ppName').focus(); }, 30);
+    } else {
+      $('ppBatchBox').hidden = false;
+      $('ppSingleBox').hidden = true;
+      $('ppSave').textContent = '한꺼번에 저장';
+      $('ppBatchRows').innerHTML = [1, 2, 3, 4].map(makeBatchRowHtml).join('');
+      $('modalPrayerPerson').hidden = false;
+      setTimeout(function () {
+        const firstName = $('ppBatchRows').querySelector('[data-bname]');
+        if (firstName) firstName.focus();
+      }, 30);
+    }
   }
   function closePersonModal() { $('modalPrayerPerson').hidden = true; editingPersonId = null; editingPersonFamilyId = null; }
   function savePersonModal() {
     const err = $('ppError');
     err.hidden = true;
+    if (!editingPersonId) {
+      const rows = Array.prototype.slice.call($('ppBatchRows').querySelectorAll('.pp-batch-row'));
+      const toAdd = [];
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        const no = i + 1;
+        const name = (r.querySelector('[data-bname]').value || '').trim();
+        const dateRaw = (r.querySelector('[data-bdate]').value || '').trim();
+        const rel = (r.querySelector('[data-brel]').value || '').trim();
+        const dharma = (r.querySelector('[data-bdharma]').value || '').trim();
+        const memo = (r.querySelector('[data-bmemo]').value || '').trim();
+        if (!name && !dateRaw && !rel && !dharma && !memo) continue;
+        if (!name) { err.textContent = no + '번 줄의 이름을 적어 주세요.'; err.hidden = false; r.querySelector('[data-bname]').focus(); return; }
+        const pd = parseShortDate(dateRaw);
+        if (!pd.ok) { err.textContent = no + '번 줄: ' + pd.msg; err.hidden = false; r.querySelector('[data-bdate]').focus(); return; }
+        if (pd.empty && ppKind === 'memorial') { err.textContent = no + '번 줄: 영가 기일을 적어 주세요.'; err.hidden = false; r.querySelector('[data-bdate]').focus(); return; }
+        const now = nowIso();
+        toAdd.push({
+          id: uid('pp_', 8),
+          family_id: editingPersonFamilyId,
+          kind: ppKind,
+          relation: rel.slice(0, 20),
+          name: name.slice(0, 30),
+          dharma_name: dharma.slice(0, 30),
+          lunar_solar: pd.empty ? 'lunar' : pd.ls,
+          birth_or_memorial_month: pd.empty ? null : pd.month,
+          birth_or_memorial_day: pd.empty ? null : pd.day,
+          is_leap: pd.empty ? false : pd.is_leap,
+          memo: memo.slice(0, 200),
+          created_at: now,
+          updated_at: now
+        });
+      }
+      if (!toAdd.length) { err.textContent = '추가할 이름을 한 명 이상 적어 주세요.'; err.hidden = false; return; }
+      toAdd.forEach(function (person) {
+        upsertLocalPerson(person);
+        enqueue('save_prayer_person', { person: person });
+      });
+      persistCache();
+      closePersonModal();
+      refreshAfterPrayerChange();
+      toast(toAdd.length + '명을 한꺼번에 추가했습니다.');
+      return;
+    }
     const name = ($('ppName').value || '').trim();
     if (!name) { err.textContent = '이름을 적어 주세요.'; err.hidden = false; $('ppName').focus(); return; }
     const mRaw = String($('ppMonth').value || '').trim();
@@ -2789,6 +2889,24 @@
     $('ppCalGroup').addEventListener('click', function (e) {
       const b = e.target.closest('[data-ls]'); if (!b) return;
       setPpLs(b.getAttribute('data-ls'));
+    });
+    $('ppAddRow').addEventListener('click', function () {
+      const box = $('ppBatchRows');
+      const next = box.querySelectorAll('.pp-batch-row').length + 1;
+      box.insertAdjacentHTML('beforeend', makeBatchRowHtml(next));
+      const rows = box.querySelectorAll('.pp-batch-row');
+      const last = rows[rows.length - 1];
+      if (last) last.querySelector('[data-bname]').focus();
+    });
+    $('ppBatchRows').addEventListener('click', function (e) {
+      const bm = e.target.closest('[data-bmore]'); if (!bm) return;
+      const row = bm.closest('.pp-batch-row');
+      const extra = row && row.querySelector('.pp-batch-extra');
+      if (!extra) return;
+      extra.hidden = !extra.hidden;
+      const openNow = !extra.hidden;
+      bm.setAttribute('aria-expanded', openNow ? 'true' : 'false');
+      bm.textContent = openNow ? '▴' : '▾';
     });
     $('ppCancel').addEventListener('click', closePersonModal);
     $('ppSave').addEventListener('click', savePersonModal);

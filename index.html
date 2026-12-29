@@ -6,7 +6,7 @@
   <title>수행일지</title>
   <meta name="description" content="개인용 수행일지 — 하루 한 장의 수행 기록, 독송 다섯 단계, 불교 재일·기일 달력, 축원카드와 발원문을 담았습니다.">
   <meta name="theme-color" content="#F2F6F2">
-  <link rel="manifest" href="manifest.webmanifest?v=12">
+  <link rel="manifest" href="manifest.webmanifest?v=13">
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=3">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="수행일지">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
 </head>
 <body>
@@ -463,33 +463,45 @@
       <button type="button" class="seg-btn" data-kind="alive" aria-pressed="true">축원</button>
       <button type="button" class="seg-btn" data-kind="memorial" aria-pressed="false">영가</button>
     </div>
-    <label class="sub-label" for="ppRelation">관계</label>
-    <input type="text" id="ppRelation" maxlength="20" placeholder="예: 본인 · 배우자 · 아버지 · 어머니 · 할머니" autocomplete="off">
-    <label class="sub-label" for="ppName">이름 (필수)</label>
-    <input type="text" id="ppName" maxlength="30" autocomplete="off">
-    <label class="sub-label" for="ppDharma">법명 (선택)</label>
-    <input type="text" id="ppDharma" maxlength="30" autocomplete="off">
-    <div class="sub-label" id="ppDateLabel">생일 (선택)</div>
-    <div class="seg2" id="ppCalGroup" role="group" aria-label="음력 양력">
-      <button type="button" class="seg-btn" data-ls="lunar" aria-pressed="true">음력</button>
-      <button type="button" class="seg-btn" data-ls="solar" aria-pressed="false">양력</button>
-    </div>
-    <div class="two-col">
-      <div>
-        <label class="sub-label" for="ppMonth">월</label>
-        <input type="number" id="ppMonth" inputmode="numeric" min="1" max="12" placeholder="1~12">
+    <div id="ppBatchBox" hidden>
+      <p class="pp-batch-hint">기본 음력 · 양력은 <b>양 3/15</b>, 윤달은 <b>윤 3/15</b>처럼 적으세요. 빈 줄은 건너뜁니다.</p>
+      <div class="pp-batch-head" aria-hidden="true">
+        <span id="ppBatchDateHead">생일 (선택)</span>
+        <span>이름</span>
+        <span></span>
       </div>
-      <div>
-        <label class="sub-label" for="ppDay">일</label>
-        <input type="number" id="ppDay" inputmode="numeric" min="1" max="31" placeholder="1~31">
-      </div>
+      <div id="ppBatchRows" class="pp-batch-rows"></div>
+      <button type="button" class="btn block pp-batch-add" id="ppAddRow">+ 줄 추가</button>
     </div>
-    <label class="check-row" for="ppLeap">
-      <input type="checkbox" id="ppLeap">
-      <span>윤달입니다 (음력일 때만)</span>
-    </label>
-    <label class="sub-label" for="ppMemo">메모 (선택)</label>
-    <input type="text" id="ppMemo" maxlength="200" autocomplete="off">
+    <div id="ppSingleBox">
+      <label class="sub-label" for="ppRelation">관계</label>
+      <input type="text" id="ppRelation" maxlength="20" placeholder="예: 본인 · 배우자 · 아버지 · 어머니 · 할머니" autocomplete="off">
+      <label class="sub-label" for="ppName">이름 (필수)</label>
+      <input type="text" id="ppName" maxlength="30" autocomplete="off">
+      <label class="sub-label" for="ppDharma">법명 (선택)</label>
+      <input type="text" id="ppDharma" maxlength="30" autocomplete="off">
+      <div class="sub-label" id="ppDateLabel">생일 (선택)</div>
+      <div class="seg2" id="ppCalGroup" role="group" aria-label="음력 양력">
+        <button type="button" class="seg-btn" data-ls="lunar" aria-pressed="true">음력</button>
+        <button type="button" class="seg-btn" data-ls="solar" aria-pressed="false">양력</button>
+      </div>
+      <div class="two-col">
+        <div>
+          <label class="sub-label" for="ppMonth">월</label>
+          <input type="number" id="ppMonth" inputmode="numeric" min="1" max="12" placeholder="1~12">
+        </div>
+        <div>
+          <label class="sub-label" for="ppDay">일</label>
+          <input type="number" id="ppDay" inputmode="numeric" min="1" max="31" placeholder="1~31">
+        </div>
+      </div>
+      <label class="check-row" for="ppLeap">
+        <input type="checkbox" id="ppLeap">
+        <span>윤달입니다 (음력일 때만)</span>
+      </label>
+      <label class="sub-label" for="ppMemo">메모 (선택)</label>
+      <input type="text" id="ppMemo" maxlength="200" autocomplete="off">
+    </div>
     <p class="field-error" id="ppError" hidden></p>
     <div class="btn-row">
       <button type="button" class="btn" id="ppCancel">취소</button>
@@ -525,6 +537,6 @@
 <script src="data/mn10.js"></script>
 <script src="calc.js"></script>
 <script src="store.js"></script>
-<script src="app.js?v=12"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>
