@@ -436,23 +436,13 @@ html[data-fs="150"] .seg-btn { font-size: .86rem; padding-left: 2px; padding-rig
 /* 축원 구성원 일괄 표 입력 */
 .pp-batch-hint { margin: 10px 0 8px; font-size: .875rem; color: var(--muted); line-height: 1.5; word-break: keep-all; }
 .pp-batch-head {
-  display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) 38px; gap: 6px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px;
   padding: 0 2px 4px; font-size: .875rem; font-weight: 700; color: var(--muted);
 }
 .pp-batch-rows { display: grid; gap: 8px; }
 .pp-batch-row { border: 1px solid var(--line); border-radius: 12px; padding: 6px; background: #FBFDFB; }
-.pp-batch-main { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.2fr) 38px; gap: 6px; align-items: center; }
+.pp-batch-main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px; align-items: center; }
 .pp-batch-main input { min-height: 44px; padding: 8px 10px; font-size: 1rem; margin: 0; }
-.pp-batch-more {
-  width: 38px; height: 44px; border: 1px solid var(--line-strong); border-radius: 10px;
-  background: #fff; color: var(--muted); font: inherit; font-size: .95rem; font-weight: 700;
-  cursor: pointer; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center;
-}
-.pp-batch-more[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
-.pp-batch-extra { display: grid; gap: 6px; padding-top: 8px; margin-top: 8px; border-top: 1px dashed var(--line); }
-.pp-batch-extra[hidden] { display: none; }
-.pp-batch-extra-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
-.pp-batch-extra input { min-height: 40px; padding: 6px 10px; font-size: .95rem; margin: 0; }
 .pp-batch-add { margin-top: 10px; min-height: 44px; }
 
 /* ---------- 접속 코드 화면 ---------- */
@@ -763,18 +753,19 @@ html[data-fs="150"] .jchip__n, html[data-fs="150"] .jchip__s { font-size: .6rem;
 .sync-row dt { color: var(--muted); font-weight: 700; }
 .sync-row dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
 .prayer-mgr-list { display: grid; gap: 10px; margin-top: 10px; }
-.pm-item { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #FBFDFB; }
-.pm-head { font-size: 1rem; line-height: 1.5; }
-.pm-sub { font-size: .9rem; color: var(--muted); }
-.pm-wish { margin: 6px 0; font-size: .95rem; line-height: 1.55; }
-.pm-addr { margin: 2px 0; font-size: .875rem; color: var(--muted); line-height: 1.45; }
-.pm-people { display: grid; gap: 6px; margin: 8px 0 10px; }
-.pm-person { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 6px; }
+.pm-item { border: 1.5px solid var(--line-strong); border-radius: var(--radius); padding: 14px; background: #FBFDFB; }
+.pm-head { padding-bottom: 10px; border-bottom: 1px solid var(--line); font-size: 1.02rem; font-weight: 700; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.pm-head .prayer-type { margin-top: 6px; }
+.pm-addr { margin: 8px 0 0; font-size: .9rem; color: var(--muted); line-height: 1.5; }
+.pm-wish { margin: 8px 0 0; font-size: .95rem; line-height: 1.55; }
+.pm-people { display: grid; gap: 6px; margin: 10px 0 12px; }
+.pm-person { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
 .pm-person:first-child { border-top: 0; padding-top: 0; }
-.pm-person__info { flex: 1 1 8em; min-width: 0; font-size: .95rem; line-height: 1.5; }
-.pm-date { display: block; font-size: .875rem; color: var(--muted); }
+.pm-person__row { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 1rem; line-height: 1.45; }
+.pm-person__left { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; text-align: left; }
+.pm-person__name { flex: 0 0 auto; margin-left: auto; text-align: right; font-weight: 800; word-break: keep-all; }
 .pm-btns { display: flex; gap: 6px; flex: 0 0 auto; }
-.pm-btns .btn { min-width: 52px; }
+.pm-btns .btn { min-width: 48px; padding-left: 8px; padding-right: 8px; }
 .pm-empty { margin: 0; font-size: .875rem; color: var(--muted); }
 .btn-row--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .btn-row--3 .btn.sm { padding-left: 4px; padding-right: 4px; white-space: nowrap; }

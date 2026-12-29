@@ -6,7 +6,7 @@
   <title>수행일지</title>
   <meta name="description" content="개인용 수행일지 — 하루 한 장의 수행 기록, 독송 다섯 단계, 불교 재일·기일 달력, 축원카드와 발원문을 담았습니다.">
   <meta name="theme-color" content="#F2F6F2">
-  <link rel="manifest" href="manifest.webmanifest?v=13">
+  <link rel="manifest" href="manifest.webmanifest?v=14">
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=3">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="수행일지">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
 </head>
 <body>
@@ -285,7 +285,7 @@
         <span class="rate-pill" id="prayerCountPill">0가족</span>
       </div>
       <label class="sr-only" for="prayerSearch">축원 대상 검색</label>
-      <input type="text" id="prayerSearch" maxlength="40" placeholder="이름·법명·관계로 찾기" autocomplete="off">
+      <input type="text" id="prayerSearch" maxlength="40" placeholder="주소·이름으로 찾기" autocomplete="off">
       <div id="prayerMgrList" class="prayer-mgr-list"></div>
       <button type="button" class="btn primary block" id="addPrayerFamilyBtn" style="margin-top:10px">＋ 축원 가족 추가</button>
       <div class="btn-row">
@@ -429,10 +429,10 @@
   <div class="modal__backdrop" data-close="pfam"></div>
   <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
     <h2 id="pfTitle">축원 가족 추가</h2>
-    <label class="sub-label" for="pfName">가족 이름 (필수)</label>
-    <input type="text" id="pfName" maxlength="40" placeholder="예: 김선주 가족" autocomplete="off">
-    <label class="sub-label" for="pfDharma">대표 법명 (선택)</label>
-    <input type="text" id="pfDharma" maxlength="30" autocomplete="off">
+    <label class="sub-label" for="pfAddr">주소 (카드 맨 위에 표시)</label>
+    <input type="text" id="pfAddr" maxlength="100" placeholder="예: 서울 서대문구 모래내로20길 24-11" autocomplete="off">
+    <label class="sub-label" for="pfName">가족 이름 (주소 없을 때 표시)</label>
+    <input type="text" id="pfName" maxlength="40" placeholder="예: 달빛소프트" autocomplete="off">
     <div class="sub-label">축원 종류</div>
     <div class="seg3" id="pfTypeGroup" role="group" aria-label="축원 종류">
       <button type="button" class="seg-btn" data-ptype="생존축원" aria-pressed="true">축원</button>
@@ -441,10 +441,8 @@
     </div>
     <label class="sub-label" for="pfWish">축원 내용 · 소원 (선택)</label>
     <textarea id="pfWish" maxlength="1000" placeholder="축원카드에 크게 보여 줄 글을 적어 주세요."></textarea>
-    <label class="sub-label" for="pfAddr">주소 (선택 · 축원카드에 표시)</label>
-    <input type="text" id="pfAddr" maxlength="100" autocomplete="off">
-    <label class="sub-label" for="pfMemo">메모 (선택)</label>
-    <input type="text" id="pfMemo" maxlength="200" autocomplete="off">
+    <label class="sub-label" for="pfMemo">메모 (선택 · 카드 아래 표시)</label>
+    <input type="text" id="pfMemo" maxlength="200" placeholder="예: 해외 주소 원문" autocomplete="off">
     <p class="field-error" id="pfError" hidden></p>
     <div class="btn-row">
       <button type="button" class="btn" id="pfCancel">취소</button>
@@ -468,39 +466,16 @@
       <div class="pp-batch-head" aria-hidden="true">
         <span id="ppBatchDateHead">생일 (선택)</span>
         <span>이름</span>
-        <span></span>
       </div>
       <div id="ppBatchRows" class="pp-batch-rows"></div>
       <button type="button" class="btn block pp-batch-add" id="ppAddRow">+ 줄 추가</button>
     </div>
     <div id="ppSingleBox">
-      <label class="sub-label" for="ppRelation">관계</label>
-      <input type="text" id="ppRelation" maxlength="20" placeholder="예: 본인 · 배우자 · 아버지 · 어머니 · 할머니" autocomplete="off">
+      <p class="pp-batch-hint">기본 음력 · 양력은 <b>양 3/15</b>, 윤달은 <b>윤 3/15</b>처럼 적으세요.</p>
+      <label class="sub-label" for="ppDate" id="ppDateLabel">생일 (선택)</label>
+      <input type="text" id="ppDate" maxlength="18" placeholder="예: 3/15" autocomplete="off">
       <label class="sub-label" for="ppName">이름 (필수)</label>
       <input type="text" id="ppName" maxlength="30" autocomplete="off">
-      <label class="sub-label" for="ppDharma">법명 (선택)</label>
-      <input type="text" id="ppDharma" maxlength="30" autocomplete="off">
-      <div class="sub-label" id="ppDateLabel">생일 (선택)</div>
-      <div class="seg2" id="ppCalGroup" role="group" aria-label="음력 양력">
-        <button type="button" class="seg-btn" data-ls="lunar" aria-pressed="true">음력</button>
-        <button type="button" class="seg-btn" data-ls="solar" aria-pressed="false">양력</button>
-      </div>
-      <div class="two-col">
-        <div>
-          <label class="sub-label" for="ppMonth">월</label>
-          <input type="number" id="ppMonth" inputmode="numeric" min="1" max="12" placeholder="1~12">
-        </div>
-        <div>
-          <label class="sub-label" for="ppDay">일</label>
-          <input type="number" id="ppDay" inputmode="numeric" min="1" max="31" placeholder="1~31">
-        </div>
-      </div>
-      <label class="check-row" for="ppLeap">
-        <input type="checkbox" id="ppLeap">
-        <span>윤달입니다 (음력일 때만)</span>
-      </label>
-      <label class="sub-label" for="ppMemo">메모 (선택)</label>
-      <input type="text" id="ppMemo" maxlength="200" autocomplete="off">
     </div>
     <p class="field-error" id="ppError" hidden></p>
     <div class="btn-row">
@@ -537,6 +512,6 @@
 <script src="data/mn10.js"></script>
 <script src="calc.js"></script>
 <script src="store.js"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>
