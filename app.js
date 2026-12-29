@@ -922,15 +922,12 @@
 
   function prayerCardHtml(f, day) {
     const ppl = peopleOf(f.id);
-    const doneAt = getChant(day, CHANT_FAM + f.id);
     const memToday = memorialPeopleOn(day).filter(function (m) { return m.family_id === f.id; }).map(function (m) { return m.id; });
     let h = '<article class="prayer-card" data-pfam="' + esc(f.id) + '">';
     h += '<div class="prayer-card__head"><div class="prayer-card__who"><span class="prayer-type prayer-type--' + typeCls(f.pray_type) + '">' + esc(typeLabel(f.pray_type)) + '</span>' +
       (!f.address ? '<h3 class="prayer-card__name">' + esc(f.family_name) + '</h3>' : '') +
       (f.dharma_name ? '<div class="prayer-card__dharma">법명 ' + esc(f.dharma_name) + '</div>' : '') +
-      (f.address ? '<div class="prayer-card__addr">' + esc(f.address) + '</div>' : '') + '</div>' +
-      '<button type="button" class="prayer-done' + (doneAt ? ' is-done' : '') + '" data-pdone="' + esc(f.id) + '" aria-pressed="' + (doneAt ? 'true' : 'false') + '">' +
-      (doneAt ? '✓ 축원 완료' : '축원 완료') + '</button></div>';
+      (f.address ? '<div class="prayer-card__addr">' + esc(f.address) + '</div>' : '') + '</div></div>';
     if (f.wish_text) h += '<p class="prayer-wish">' + escBr(f.wish_text) + '</p>';
     if (ppl.length) {
       h += '<ul class="prayer-people">' + ppl.map(function (p) {
@@ -966,7 +963,7 @@
   }
 
   function chuwonHtml(day) {
-    let h = '<p class="chant-intro">가족과 인연 있는 이들의 이름을 부르며 마음을 모으는 축원입니다. 가족 카드마다 오늘의 「축원 완료」를 표시할 수 있습니다.</p>';
+    let h = '<p class="chant-intro">가족과 인연 있는 이들의 이름을 부르며 마음을 모으는 축원입니다. 다 읽은 뒤 맨 아래 「축원 완료」를 한 번만 눌러 기록하세요.</p>';
     h += '<label class="sr-only" for="prayerChantSearch">축원 대상 검색</label>' +
       '<input type="text" id="prayerChantSearch" class="prayer-search" maxlength="40" placeholder="이름·법명으로 찾기" autocomplete="off" value="' + esc(state.chantPrayerQuery) + '">';
     h += '<div class="chips cols-4 prayer-filter" id="prayerFilter" role="group" aria-label="축원 카드 거르기">' +
@@ -1008,8 +1005,10 @@
     else if (stage === 'chuwon') body = chuwonHtml(day);
     else if (stage === 'balwon') body = balwonHtml();
     h += '<div class="chant-body" data-chant-stage="' + stage + '">' + body + '</div>';
+    const doneLabel = stage === 'chuwon' ? '축원 완료' : '이 단계 읽음 완료';
+    const doneActiveLabel = stage === 'chuwon' ? ('✓ 축원 완료 · ' + clockOf(doneAt) + ' (누르면 취소)') : ('✓ 읽음 완료 · ' + clockOf(doneAt) + ' (누르면 취소)');
     h += '<div class="chant-donebar"><button type="button" class="btn block big' + (doneAt ? ' is-done' : ' primary') + '" data-chant-toggle="' + stage + '">' +
-      (doneAt ? ('✓ 읽음 완료 · ' + clockOf(doneAt) + ' (누르면 취소)') : '이 단계 읽음 완료') + '</button></div>';
+      (doneAt ? doneActiveLabel : doneLabel) + '</button></div>';
     $('chantContent').innerHTML = h;
     if (stage === 'chuwon') renderPrayerChantList();
   }
