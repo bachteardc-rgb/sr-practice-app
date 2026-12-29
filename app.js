@@ -926,7 +926,8 @@
     let h = '<article class="prayer-card" data-pfam="' + esc(f.id) + '">';
     h += '<div class="prayer-card__head"><div class="prayer-card__who"><span class="prayer-type prayer-type--' + typeCls(f.pray_type) + '">' + esc(f.pray_type || '축원') + '</span>' +
       '<h3 class="prayer-card__name">' + esc(f.family_name) + '</h3>' +
-      (f.dharma_name ? '<div class="prayer-card__dharma">법명 ' + esc(f.dharma_name) + '</div>' : '') + '</div>' +
+      (f.dharma_name ? '<div class="prayer-card__dharma">법명 ' + esc(f.dharma_name) + '</div>' : '') +
+      (f.address ? '<div class="prayer-card__addr">' + esc(f.address) + '</div>' : '') + '</div>' +
       '<button type="button" class="prayer-done' + (doneAt ? ' is-done' : '') + '" data-pdone="' + esc(f.id) + '" aria-pressed="' + (doneAt ? 'true' : 'false') + '">' +
       (doneAt ? '✓ 축원 완료' : '축원 완료') + '</button></div>';
     if (f.wish_text) h += '<p class="prayer-wish">' + escBr(f.wish_text) + '</p>';
