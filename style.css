@@ -587,7 +587,8 @@ html[data-fs="150"] .btn.is-done { font-size: .9rem; }
 .ogye-ord { font-size: .875rem; font-weight: 700; color: #fff; background: var(--accent); border-radius: 8px; padding: 1px 8px; }
 .ogye-tag { font-size: .875rem; font-weight: 700; color: var(--accent-2); background: var(--accent-soft); border-radius: 8px; padding: 1px 8px; }
 .ogye-title { margin: 8px 0 4px; font-family: var(--serif); font-size: 1.16rem; font-weight: 700; line-height: 1.5; }
-.ogye-desc { margin: 0; font-size: .95rem; color: var(--muted); line-height: 1.55; }
+.ogye-desc { margin: 4px 0 0; font-size: .98rem; color: var(--ink); line-height: 1.6; word-break: keep-all; }
+.ogye-vow { font-weight: 700; color: var(--accent-2); }
 
 /* 대념처경 */
 .mn10-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }

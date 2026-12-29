@@ -864,7 +864,7 @@
     return '<p class="chant-intro">' + esc(TX.ogye.intro) + '</p>' +
       '<ol class="ogye-list">' + TX.ogye.items.map(function (it, i) {
         return '<li class="ogye-item"><div class="ogye-head"><span class="ogye-ord">' + esc(it.ord) + '</span><span class="ogye-tag">' + esc(it.tag) + '</span></div>' +
-          '<p class="ogye-title">' + esc(it.title) + '</p><p class="ogye-desc">' + esc(it.desc) + '</p></li>';
+          '<p class="ogye-title">' + esc(it.title) + '</p><p class="ogye-desc">' + (it.vow ? '<span class="ogye-vow">→ ' + esc(it.vow) + '</span> ' : '') + esc(it.desc) + '</p></li>';
       }).join('') + '</ol>';
   }
   function mn10Html() {
