@@ -6,7 +6,7 @@
   <title>수행일지</title>
   <meta name="description" content="개인용 수행일지 — 하루 한 장의 수행 기록, 독송 다섯 단계, 불교 재일·기일 달력, 축원카드와 발원문을 담았습니다.">
   <meta name="theme-color" content="#F2F6F2">
-  <link rel="manifest" href="manifest.webmanifest?v=14">
+  <link rel="manifest" href="manifest.webmanifest?v=15">
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=3">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="수행일지">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
   <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
 </head>
 <body>
@@ -430,9 +430,9 @@
   <div class="modal__panel" role="dialog" aria-modal="true" aria-labelledby="pfTitle">
     <h2 id="pfTitle">축원 가족 추가</h2>
     <label class="sub-label" for="pfAddr">주소 (카드 맨 위에 표시)</label>
-    <input type="text" id="pfAddr" maxlength="100" placeholder="예: 서울 서대문구 모래내로20길 24-11" autocomplete="off">
+    <input type="text" id="pfAddr" maxlength="100" autocomplete="off">
     <label class="sub-label" for="pfName">가족 이름 (주소 없을 때 표시)</label>
-    <input type="text" id="pfName" maxlength="40" placeholder="예: 달빛소프트" autocomplete="off">
+    <input type="text" id="pfName" maxlength="40" autocomplete="off">
     <div class="sub-label">축원 종류</div>
     <div class="seg3" id="pfTypeGroup" role="group" aria-label="축원 종류">
       <button type="button" class="seg-btn" data-ptype="생존축원" aria-pressed="true">축원</button>
@@ -442,7 +442,7 @@
     <label class="sub-label" for="pfWish">축원 내용 · 소원 (선택)</label>
     <textarea id="pfWish" maxlength="1000" placeholder="축원카드에 크게 보여 줄 글을 적어 주세요."></textarea>
     <label class="sub-label" for="pfMemo">메모 (선택 · 카드 아래 표시)</label>
-    <input type="text" id="pfMemo" maxlength="200" placeholder="예: 해외 주소 원문" autocomplete="off">
+    <input type="text" id="pfMemo" maxlength="200" autocomplete="off">
     <p class="field-error" id="pfError" hidden></p>
     <div class="btn-row">
       <button type="button" class="btn" id="pfCancel">취소</button>
@@ -512,6 +512,6 @@
 <script src="data/mn10.js"></script>
 <script src="calc.js"></script>
 <script src="store.js"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
