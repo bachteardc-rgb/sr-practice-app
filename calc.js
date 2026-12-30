@@ -177,6 +177,26 @@
   const BOWEL_PREFIX = '__bowel_';
   const BOWEL_LABELS = BOWEL_DEFS.map(function (b) { return b.label; });
   const BOWEL_ORDER = BOWEL_LABELS.slice();
+  const SLEEP_Q_DEFS = [
+    { lv: 1, label: '1 매우 나쁨', stage: '__sleep_q_1' },
+    { lv: 2, label: '2 나쁨', stage: '__sleep_q_2' },
+    { lv: 3, label: '3 보통', stage: '__sleep_q_3' },
+    { lv: 4, label: '4 좋음', stage: '__sleep_q_4' },
+    { lv: 5, label: '5 매우 좋음', stage: '__sleep_q_5' }
+  ];
+  const SLEEP_Q_PREFIX = '__sleep_q_';
+  const SLEEP_Q_LABELS = SLEEP_Q_DEFS.map(function (b) { return b.label; });
+  const SLEEP_Q_ORDER = SLEEP_Q_LABELS.slice();
+  const STRESS_DEFS = [
+    { lv: 1, label: '1 없음', stage: '__stress_1' },
+    { lv: 2, label: '2 약함', stage: '__stress_2' },
+    { lv: 3, label: '3 보통', stage: '__stress_3' },
+    { lv: 4, label: '4 강함', stage: '__stress_4' },
+    { lv: 5, label: '5 매우 강함', stage: '__stress_5' }
+  ];
+  const STRESS_PREFIX = '__stress_';
+  const STRESS_LABELS = STRESS_DEFS.map(function (b) { return b.label; });
+  const STRESS_ORDER = STRESS_LABELS.slice();
 
   function wdKey(e) { return [weekdayName(e.day)]; }
   function timeKey(e) { return Array.isArray(e.times) ? e.times : []; }
@@ -413,6 +433,57 @@
     const s = e && e._bowel_status;
     return (s && BOWEL_LABELS.indexOf(s) >= 0) ? [s] : [];
   }
+  // ---------- 수면 질(1~5) · 스트레스 강도(1~5) — __sleep_q_* · __stress_* 숨김 표식 ----------
+  // 하루의 독송 기록 표(state.chant[day])에서 표식 1개를 찾아 라벨로 돌려준다. 표식이 없으면 null(미기록).
+  function sleepQFromMap(dayMap) {
+    if (!dayMap || typeof dayMap !== 'object') return null;
+    for (let i = 0; i < SLEEP_Q_DEFS.length; i++) if (dayMap[SLEEP_Q_DEFS[i].stage]) return SLEEP_Q_DEFS[i].label;
+    return null;
+  }
+  function sleepQLevelFromMap(dayMap) {
+    const label = sleepQFromMap(dayMap);
+    for (let i = 0; i < SLEEP_Q_DEFS.length; i++) if (SLEEP_Q_DEFS[i].label === label) return SLEEP_Q_DEFS[i].lv;
+    return null;
+  }
+  // 숫자 단계(1~5) 또는 라벨('1 매우 나쁨')을 숨김 표식으로 바꾼다. 0·null은 ''(해제)
+  function sleepQStageOf(v) {
+    const n = (v == null || v === '') ? NaN : Math.round(Number(v));
+    for (let i = 0; i < SLEEP_Q_DEFS.length; i++) {
+      if (SLEEP_Q_DEFS[i].label === v || (isFinite(n) && SLEEP_Q_DEFS[i].lv === n)) return SLEEP_Q_DEFS[i].stage;
+    }
+    return '';
+  }
+  function sleepQKey(e) {
+    const lv = e && e._sleep_quality;
+    if (lv == null || lv === '') return [];
+    const n = Math.round(Number(lv));
+    if (!(n >= 1 && n <= 5)) return [];
+    return [SLEEP_Q_LABELS[n - 1]];
+  }
+  function stressFromMap(dayMap) {
+    if (!dayMap || typeof dayMap !== 'object') return null;
+    for (let i = 0; i < STRESS_DEFS.length; i++) if (dayMap[STRESS_DEFS[i].stage]) return STRESS_DEFS[i].label;
+    return null;
+  }
+  function stressLevelFromMap(dayMap) {
+    const label = stressFromMap(dayMap);
+    for (let i = 0; i < STRESS_DEFS.length; i++) if (STRESS_DEFS[i].label === label) return STRESS_DEFS[i].lv;
+    return null;
+  }
+  function stressStageOf(v) {
+    const n = (v == null || v === '') ? NaN : Math.round(Number(v));
+    for (let i = 0; i < STRESS_DEFS.length; i++) {
+      if (STRESS_DEFS[i].label === v || (isFinite(n) && STRESS_DEFS[i].lv === n)) return STRESS_DEFS[i].stage;
+    }
+    return '';
+  }
+  function stressKey(e) {
+    const lv = e && e._stress_level;
+    if (lv == null || lv === '') return [];
+    const n = Math.round(Number(lv));
+    if (!(n >= 1 && n <= 5)) return [];
+    return [STRESS_LABELS[n - 1]];
+  }
   // 배변 분석: 기록 일수·양호 비율·5단계별(기록 일수·평균 달성률·평균 통증·평균 붓기·평균 수면)·주기 단계별 배변 건수
   function bowelAnalysis(entries, goals) {
     const list = (Array.isArray(entries) ? entries : []).filter(function (e) { return e && BOWEL_LABELS.indexOf(e._bowel_status) >= 0; });
@@ -431,7 +502,9 @@
         rate: rated.length ? mean(rated) : null,
         avgPain: avgOf(arr, function (e) { return e.pain_level; }),
         avgSwell: avgOf(arr, function (e) { return e._swelling_level; }),
-        avgSleep: avgOf(arr, function (e) { return e.sleep_hours; })
+        avgSleep: avgOf(arr, function (e) { return e.sleep_hours; }),
+        avgSleepQ: avgOf(arr, function (e) { return e._sleep_quality; }),
+        avgStress: avgOf(arr, function (e) { return e._stress_level; })
       };
     });
     const okN = (states.find(function (s) { return s.key === '양호'; }) || {}).n || 0;
@@ -478,6 +551,8 @@
         avgPain: avgNum(inStage, function (e) { return e.pain_level; }),
         avgSwell: avgNum(inStage, function (e) { return e._swelling_level; }),
         avgSleep: avgNum(inStage, function (e) { return e.sleep_hours; }),
+        avgSleepQ: avgNum(inStage, function (e) { return e._sleep_quality; }),
+        avgStress: avgNum(inStage, function (e) { return e._stress_level; }),
         topMood: modeOf(inStage.map(function (e) { return e.mood; })),
         topCond: modeOf(inStage.map(function (e) { return e.condition; }))
       };
@@ -502,7 +577,9 @@
       { id: 'med', title: '약 복용', classify: medKey, order: MED_ORDER },
       { id: 'cycle', title: '주기', classify: cycleKey, order: CYCLE_ORDER },
       { id: 'swelling', title: '붓기 정도', classify: swellKey, order: SWELL_ORDER },
-      { id: 'bowel', title: '배변 상태', classify: bowelKey, order: BOWEL_ORDER }
+      { id: 'bowel', title: '배변 상태', classify: bowelKey, order: BOWEL_ORDER },
+      { id: 'sleepq', title: '수면 질', classify: sleepQKey, order: SLEEP_Q_ORDER },
+      { id: 'stress', title: '스트레스 강도', classify: stressKey, order: STRESS_ORDER }
     ];
   }
   // 하위 그룹이 minN일 이상인 묶음 중 최고 평균 − 최저 평균 격차가 큰 순서로 상위 limit개
@@ -559,7 +636,9 @@
     { id: 'pm25', label: '미세먼지(PM2.5)', get: function (e) { const w = e.weather || {}; return (w.ok && w.pm25 != null) ? w.pm25 : null; } },
     { id: 'pain', label: '통증 강도(0~3)', get: function (e) { return (e.pain_level != null && e.pain_level !== '') ? e.pain_level : null; } },
     { id: 'swelling', label: '붓기 정도(0~3)', get: function (e) { return (e && e._swelling_level != null && e._swelling_level !== '') ? e._swelling_level : null; } },
-    { id: 'bowel', label: '장 불편도(0~2)', get: function (e) { return (e && e._bowel_discomfort != null && e._bowel_discomfort !== '') ? e._bowel_discomfort : null; } }
+    { id: 'bowel', label: '장 불편도(0~2)', get: function (e) { return (e && e._bowel_discomfort != null && e._bowel_discomfort !== '') ? e._bowel_discomfort : null; } },
+    { id: 'sleep_quality', label: '수면 질(1~5)', get: function (e) { return (e && e._sleep_quality != null && e._sleep_quality !== '') ? e._sleep_quality : null; } },
+    { id: 'stress_level', label: '스트레스 강도(1~5)', get: function (e) { return (e && e._stress_level != null && e._stress_level !== '') ? e._stress_level : null; } }
   ];
   function correlations(entries, goals, minN) {
     const min = minN == null ? 7 : minN;
@@ -618,6 +697,10 @@
     BOWEL_DEFS: BOWEL_DEFS, BOWEL_PREFIX: BOWEL_PREFIX, BOWEL_LABELS: BOWEL_LABELS, BOWEL_ORDER: BOWEL_ORDER,
     bowelStatusFromMap: bowelStatusFromMap, bowelStageOf: bowelStageOf, bowelRecordList: bowelRecordList,
     bowelDiscomfortMap: bowelDiscomfortMap, bowelNoneStreaks: bowelNoneStreaks, bowelKey: bowelKey,
-    bowelAnalysis: bowelAnalysis
+    bowelAnalysis: bowelAnalysis,
+    SLEEP_Q_DEFS: SLEEP_Q_DEFS, SLEEP_Q_PREFIX: SLEEP_Q_PREFIX, SLEEP_Q_LABELS: SLEEP_Q_LABELS, SLEEP_Q_ORDER: SLEEP_Q_ORDER,
+    sleepQFromMap: sleepQFromMap, sleepQLevelFromMap: sleepQLevelFromMap, sleepQStageOf: sleepQStageOf, sleepQKey: sleepQKey,
+    STRESS_DEFS: STRESS_DEFS, STRESS_PREFIX: STRESS_PREFIX, STRESS_LABELS: STRESS_LABELS, STRESS_ORDER: STRESS_ORDER,
+    stressFromMap: stressFromMap, stressLevelFromMap: stressLevelFromMap, stressStageOf: stressStageOf, stressKey: stressKey
   };
 })();

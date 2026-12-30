@@ -6,7 +6,7 @@
   <title>수행일지</title>
   <meta name="description" content="개인용 수행일지 — 하루 한 장의 수행 기록, 독송 다섯 단계, 불교 재일·기일 달력, 축원카드와 발원문을 담았습니다.">
   <meta name="theme-color" content="#F2F6F2">
-  <link rel="manifest" href="manifest.webmanifest?v=18">
+  <link rel="manifest" href="manifest.webmanifest?v=19">
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=3">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="수행일지">
-  <link rel="stylesheet" href="style.css?v=18">
+  <link rel="stylesheet" href="style.css?v=19">
   <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
 </head>
 <body>
@@ -220,9 +220,9 @@
         <input type="text" id="medMemo" maxlength="300" placeholder="약 이름 등 (선택)" autocomplete="off">
       </section>
 
-      <!-- 수면·카페인 -->
+      <!-- 수면·카페인·스트레스 -->
       <section class="card">
-        <h2>수면·카페인</h2>
+        <h2>수면·카페인·스트레스</h2>
         <div class="two-col">
           <div>
             <label class="sub-label" for="sleepHours">수면 (시간)</label>
@@ -237,6 +237,23 @@
             </div>
           </div>
         </div>
+        <div class="sub-label">수면 질 (1~5)</div>
+        <div class="chips cols-5 scale-chips" id="sleepQChips" role="group" aria-label="수면 질 (1~5)">
+          <button type="button" class="chip scale-chip" data-sleep-q="1" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--sq1" aria-hidden="true"></span><b class="scale-chip__n">1</b></span><span class="scale-chip__t">매우 나쁨</span></button>
+          <button type="button" class="chip scale-chip" data-sleep-q="2" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--sq2" aria-hidden="true"></span><b class="scale-chip__n">2</b></span><span class="scale-chip__t">나쁨</span></button>
+          <button type="button" class="chip scale-chip" data-sleep-q="3" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--sq3" aria-hidden="true"></span><b class="scale-chip__n">3</b></span><span class="scale-chip__t">보통</span></button>
+          <button type="button" class="chip scale-chip" data-sleep-q="4" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--sq4" aria-hidden="true"></span><b class="scale-chip__n">4</b></span><span class="scale-chip__t">좋음</span></button>
+          <button type="button" class="chip scale-chip" data-sleep-q="5" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--sq5" aria-hidden="true"></span><b class="scale-chip__n">5</b></span><span class="scale-chip__t">매우 좋음</span></button>
+        </div>
+        <div class="sub-label">스트레스 강도 (1~5)</div>
+        <div class="chips cols-5 scale-chips" id="stressChips" role="group" aria-label="스트레스 강도 (1~5)">
+          <button type="button" class="chip scale-chip" data-stress="1" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--st1" aria-hidden="true"></span><b class="scale-chip__n">1</b></span><span class="scale-chip__t">없음</span></button>
+          <button type="button" class="chip scale-chip" data-stress="2" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--st2" aria-hidden="true"></span><b class="scale-chip__n">2</b></span><span class="scale-chip__t">약함</span></button>
+          <button type="button" class="chip scale-chip" data-stress="3" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--st3" aria-hidden="true"></span><b class="scale-chip__n">3</b></span><span class="scale-chip__t">보통</span></button>
+          <button type="button" class="chip scale-chip" data-stress="4" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--st4" aria-hidden="true"></span><b class="scale-chip__n">4</b></span><span class="scale-chip__t">강함</span></button>
+          <button type="button" class="chip scale-chip" data-stress="5" aria-pressed="false"><span class="scale-chip__top"><span class="scale-dot sdot--st5" aria-hidden="true"></span><b class="scale-chip__n">5</b></span><span class="scale-chip__t">매우 강함</span></button>
+        </div>
+        <p class="hint scale-hint">다시 누르면 해제됩니다 (미기록과 구분)</p>
       </section>
 
       <!-- 시간대·장소 -->
@@ -537,8 +554,8 @@
 <script src="data/mn10.js"></script>
 <script src="data/sutras.js?v=16"></script>
 <script src="data/chants.js?v=16"></script>
-<script src="calc.js?v=18"></script>
+<script src="calc.js?v=19"></script>
 <script src="store.js"></script>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 </body>
 </html>

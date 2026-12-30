@@ -818,7 +818,55 @@
   function bowelInfoNow() {
     return { discomfort: C.bowelDiscomfortMap(state.chant || {}) };
   }
-  // 분석에 넘길 사본에 주기 단계·붓기 정도·배변 상태를 얹는다 (원본 state.days 는 건드리지 않음)
+  // ---------- 수면 질(1~5) · 스트레스 강도(1~5) (숨김 표식 __sleep_q_* · __stress_* 로 저장 — 독송 5단계 집계와 분리) ----------
+  function getSleepQuality(day) { return C.sleepQLevelFromMap(state.chant[day]); }
+  // 1~5단계 하나만 남기고 나머지 __sleep_q_* 는 지운다. null·0이면 모두 지운다(미기록).
+  function setSleepQuality(day, lv) {
+    const n = (lv == null || lv === '') ? 0 : Math.round(Number(lv));
+    const want = (n >= 1 && n <= 5) ? n : 0;
+    let changed = false;
+    (C.SLEEP_Q_DEFS || []).forEach(function (b) {
+      const has = !!getChant(day, b.stage);
+      const on = (b.lv === want);
+      if (on && !has) {
+        const at = nowIso();
+        (state.chant[day] = state.chant[day] || {})[b.stage] = at;
+        enqueue('save_chant', { day: day, stage: b.stage, done: true, done_at: at });
+        changed = true;
+      } else if (!on && has) {
+        delete state.chant[day][b.stage];
+        if (!Object.keys(state.chant[day]).length) delete state.chant[day];
+        enqueue('save_chant', { day: day, stage: b.stage, done: false });
+        changed = true;
+      }
+    });
+    if (changed) persistCache();
+    return changed;
+  }
+  function getStressLevel(day) { return C.stressLevelFromMap(state.chant[day]); }
+  function setStressLevel(day, lv) {
+    const n = (lv == null || lv === '') ? 0 : Math.round(Number(lv));
+    const want = (n >= 1 && n <= 5) ? n : 0;
+    let changed = false;
+    (C.STRESS_DEFS || []).forEach(function (b) {
+      const has = !!getChant(day, b.stage);
+      const on = (b.lv === want);
+      if (on && !has) {
+        const at = nowIso();
+        (state.chant[day] = state.chant[day] || {})[b.stage] = at;
+        enqueue('save_chant', { day: day, stage: b.stage, done: true, done_at: at });
+        changed = true;
+      } else if (!on && has) {
+        delete state.chant[day][b.stage];
+        if (!Object.keys(state.chant[day]).length) delete state.chant[day];
+        enqueue('save_chant', { day: day, stage: b.stage, done: false });
+        changed = true;
+      }
+    });
+    if (changed) persistCache();
+    return changed;
+  }
+  // 분석에 넘길 사본에 주기 단계·붓기 정도·배변 상태·수면 질·스트레스 강도를 얹는다 (원본 state.days 는 건드리지 않음)
   function enrichEntry(e, cyc, bowel) {
     if (!e) return e;
     const summary = cyc || cycleSummaryNow();
@@ -827,7 +875,9 @@
       _cycle_stage: C.cycleStageOn(e.day, summary.days, summary),
       _swelling_level: getSwellLevel(e.day),
       _bowel_status: getBowelStatus(e.day),
-      _bowel_discomfort: (b.discomfort && b.discomfort[e.day] != null) ? b.discomfort[e.day] : null
+      _bowel_discomfort: (b.discomfort && b.discomfort[e.day] != null) ? b.discomfort[e.day] : null,
+      _sleep_quality: getSleepQuality(e.day),
+      _stress_level: getStressLevel(e.day)
     });
   }
   function enrichedEntries() {
@@ -873,6 +923,10 @@
     if (!(opts && opts.skipCycle) && getCycle(e.day)) kv('주기', '<span class="pill pill--cycle">주기 중</span>');
     if (e.med_taken || e.med_memo) kv('약', (e.med_taken ? '복용함' : '복용 안 함') + (e.med_memo ? ' · ' + esc(e.med_memo) : ''));
     if (e.sleep_hours != null && e.sleep_hours !== '') kv('수면', fmtNum(e.sleep_hours) + '시간');
+    const sqLabel = C.sleepQFromMap(state.chant[e.day]);
+    if (sqLabel) kv('수면 질', '<span class="qpill qpill--sleep">' + esc(sqLabel) + '</span>');
+    const stLabel = C.stressFromMap(state.chant[e.day]);
+    if (stLabel) kv('스트레스', '<span class="qpill qpill--stress">' + esc(stLabel) + '</span>');
     if (e.caffeine_cups != null && Number(e.caffeine_cups) > 0) kv('카페인', e.caffeine_cups + '잔');
     if (e.times && e.times.length) kv('시간대', esc(e.times.join(', ')));
     if (e.place) kv('장소', esc(e.place));
@@ -1481,7 +1535,7 @@
   function blankForm(day) {
     return {
       day: day, mainEvent: '', tags: [], mood: '', condition: '',
-      painLevel: 0, painParts: [], swellLevel: 0, bowel: null, medTaken: false, medMemo: '',
+      painLevel: 0, painParts: [], swellLevel: 0, bowel: null, sleepQ: null, stress: null, medTaken: false, medMemo: '',
       sleep: '', caffeine: 0, times: [], placeChip: '', placeOther: '', values: {}
     };
   }
@@ -1505,6 +1559,8 @@
     Object.keys(e.values || {}).forEach(function (k) { f.values[k] = Number(e.values[k]) || 0; });
     f.swellLevel = 0;
     f.bowel = null;
+    f.sleepQ = null;
+    f.stress = null;
     return f;
   }
   function hasDraftContent(d) {
@@ -1515,7 +1571,7 @@
     return !!(String(e.main_event || '').trim() || (e.event_tags && e.event_tags.length) || e.mood || e.condition ||
       Number(e.pain_level) > 0 || (e.pain_parts && e.pain_parts.length) || e.med_taken || e.med_memo ||
       (e.sleep_hours != null && e.sleep_hours !== '') || Number(e.caffeine_cups) > 0 ||
-      (e.times && e.times.length) || e.place || anyVal || Number(d.swell) > 0 || !!d.bowel);
+      (e.times && e.times.length) || e.place || anyVal || Number(d.swell) > 0 || !!d.bowel || !!d.sleepQ || !!d.stress);
   }
   function formFromDraft(d) {
     const f = formFromEntry(Object.assign({ day: d.day }, d.e || {}));
@@ -1523,6 +1579,8 @@
     Object.keys(d.values || {}).forEach(function (k) { f.values[k] = Number(d.values[k]) || 0; });
     f.swellLevel = d.swell != null ? (Math.round(Number(d.swell)) || 0) : 0;
     f.bowel = d.bowel || null;
+    f.sleepQ = d.sleepQ ? (Math.round(Number(d.sleepQ)) || null) : null;
+    f.stress = d.stress ? (Math.round(Number(d.stress)) || null) : null;
     return f;
   }
   function showDraftNote(ts) {
@@ -1535,7 +1593,7 @@
     if (!form || !dirty || !state.ready) return;
     let col;
     try { col = collectForm(); } catch (e) { return; }
-    const d = { day: state.editDay, ts: Date.now(), e: col.e, values: col.values, swell: form.swellLevel || 0, bowel: form.bowel || null };
+    const d = { day: state.editDay, ts: Date.now(), e: col.e, values: col.values, swell: form.swellLevel || 0, bowel: form.bowel || null, sleepQ: form.sleepQ || null, stress: form.stress || null };
     S.saveDraft(state.editDay, d);
     showDraftNote(d.ts);
   }
@@ -1592,6 +1650,10 @@
     else form.swellLevel = getSwellLevel(day);
     if (draftRestored && draft && draft.bowel !== undefined) form.bowel = draft.bowel || null;
     else form.bowel = getBowelStatus(day);
+    if (draftRestored && draft && draft.sleepQ !== undefined) form.sleepQ = draft.sleepQ ? (Math.round(Number(draft.sleepQ)) || null) : null;
+    else form.sleepQ = getSleepQuality(day);
+    if (draftRestored && draft && draft.stress !== undefined) form.stress = draft.stress ? (Math.round(Number(draft.stress)) || null) : null;
+    else form.stress = getStressLevel(day);
     manualOpen = false; manualQuery = ''; manualResults = []; manualMsg = '';
     if (entry && entry.weather && entry.weather.ok) {
       weatherState = { data: entry.weather, source: 'saved', loading: false, error: '' };
@@ -1626,6 +1688,8 @@
     syncPressed('painLevelChips', 'level', function (v) { return String(form.painLevel) === v; });
     syncPressed('swellChips', 'swell', function (v) { return String(form.swellLevel) === v; });
     syncPressed('bowelChips', 'bowel', function (v) { return form.bowel === v; });
+    syncPressed('sleepQChips', 'sleep-q', function (v) { return form.sleepQ != null && String(form.sleepQ) === v; });
+    syncPressed('stressChips', 'stress', function (v) { return form.stress != null && String(form.stress) === v; });
     syncPressed('timeChips', 'time', function (v) { return form.times.indexOf(v) >= 0; });
     syncPlaceUI();
 
@@ -1965,6 +2029,8 @@
     enqueue('save_day', { day: state.editDay, entry: saved, values: col.values });
     setSwellLevel(state.editDay, form.swellLevel);
     setBowelStatus(state.editDay, form.bowel);
+    setSleepQuality(state.editDay, form.sleepQ);
+    setStressLevel(state.editDay, form.stress);
     $('deleteDayBtn').hidden = false;
     updateDayRatePill();
     updateSaveState();
@@ -2038,7 +2104,7 @@
   }
 
   // ==========================================================================
-  // 분석 (기존 13종 · 영향 요인 Top 3 · 피어슨 r 6종 · 낮은 날 5일 유지 + 독송 통계)
+  // 분석 (기존 13종 · 영향 요인 Top 3 · 피어슨 r 10종 · 낮은 날 5일 유지 + 독송 통계)
   // ==========================================================================
   function renderChantStats() {
     const today = C.todayStr();
@@ -2236,6 +2302,8 @@
           m('평균 통증', r.avgPain == null ? '–' : r.avgPain.toFixed(1)) +
           m('평균 붓기', r.avgSwell == null ? '–' : r.avgSwell.toFixed(1)) +
           m('평균 수면', r.avgSleep == null ? '–' : (fmtNum(r.avgSleep) + '시간')) +
+          m('평균 수면 질', r.avgSleepQ == null ? '–' : r.avgSleepQ.toFixed(1)) +
+          m('평균 스트레스', r.avgStress == null ? '–' : r.avgStress.toFixed(1)) +
           m('자주 나온 기분', r.topMood || '–') +
           m('자주 나온 컨디션', r.topCond || '–') +
         '</dl>';
@@ -2273,6 +2341,8 @@
           '<div class="cyc-m"><dt>평균 통증</dt><dd>' + (s.avgPain == null ? '–' : s.avgPain.toFixed(1)) + '</dd></div>' +
           '<div class="cyc-m"><dt>평균 붓기</dt><dd>' + (s.avgSwell == null ? '–' : s.avgSwell.toFixed(1)) + '</dd></div>' +
           '<div class="cyc-m"><dt>평균 수면</dt><dd>' + (s.avgSleep == null ? '–' : (fmtNum(s.avgSleep) + '시간')) + '</dd></div>' +
+          '<div class="cyc-m"><dt>평균 수면 질</dt><dd>' + (s.avgSleepQ == null ? '–' : s.avgSleepQ.toFixed(1)) + '</dd></div>' +
+          '<div class="cyc-m"><dt>평균 스트레스</dt><dd>' + (s.avgStress == null ? '–' : s.avgStress.toFixed(1)) + '</dd></div>' +
         '</dl></div>';
     }).join('') + '</div>';
     const cyc = cycleSummaryNow(today);
@@ -2372,9 +2442,11 @@
       { title: '약 복용별 달성률', stats: C.groupStats(entries, state.goals, C.medKey, C.MED_ORDER) },
       { title: '주기별 달성률', stats: C.groupStats(entries, state.goals, C.cycleKey, C.CYCLE_ORDER) },
       { title: '붓기 정도별 달성률', stats: C.groupStats(entries, state.goals, C.swellKey, C.SWELL_ORDER) },
-      { title: '배변 상태별 달성률', stats: C.groupStats(entries, state.goals, C.bowelKey, C.BOWEL_ORDER) }
+      { title: '배변 상태별 달성률', stats: C.groupStats(entries, state.goals, C.bowelKey, C.BOWEL_ORDER) },
+      { title: '수면 질별 달성률', stats: C.groupStats(entries, state.goals, C.sleepQKey, C.SLEEP_Q_ORDER) },
+      { title: '스트레스 강도별 달성률', stats: C.groupStats(entries, state.goals, C.stressKey, C.STRESS_ORDER) }
     ];
-    const groups = [[0, 1], [2, 3], [4, 5], [6, 7], [8], [9, 10], [11, 12], [13, 14, 15]];
+    const groups = [[0, 1], [2, 3], [4, 5], [6, 7], [8], [9, 10], [11, 12], [13, 14, 15], [16, 17]];
     $('anGroups').innerHTML = groups.map(function (idx) {
       return '<section class="card">' + idx.map(function (i) { return renderGroupBlock(blocks[i]); }).join('') + '</section>';
     }).join('');
@@ -3294,6 +3366,20 @@
       const v = b.getAttribute('data-bowel');
       form.bowel = (form.bowel === v) ? null : v;
       syncPressed('bowelChips', 'bowel', function (x) { return form.bowel === x; });
+      markDirty();
+    });
+    $('sleepQChips').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-sleep-q]'); if (!b) return;
+      const v = Number(b.getAttribute('data-sleep-q')) || null;
+      form.sleepQ = (form.sleepQ === v) ? null : v;
+      syncPressed('sleepQChips', 'sleep-q', function (x) { return form.sleepQ != null && String(form.sleepQ) === x; });
+      markDirty();
+    });
+    $('stressChips').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-stress]'); if (!b) return;
+      const v = Number(b.getAttribute('data-stress')) || null;
+      form.stress = (form.stress === v) ? null : v;
+      syncPressed('stressChips', 'stress', function (x) { return form.stress != null && String(form.stress) === x; });
       markDirty();
     });
     $('cycleToggleBtn').addEventListener('click', function () {
