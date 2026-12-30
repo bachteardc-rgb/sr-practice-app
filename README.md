@@ -3,9 +3,14 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=19
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=20
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v20 정리 (2026-12-31)
+
+- **숫자만 남긴 5점 칩**: `일지 → 기록`의 `수면 질`·`스트레스 강도` 칩에서 한글 이름을 빼고 **색상 점 + 굵은 숫자(1~5)**만 한 줄에 보이도록 정리했다(큰글씨·390px 폭에서도 두 줄·세 줄로 넘어가지 않음). 눈금 뜻은 칩 위 라벨 옆에 작게 `1 매우 나쁨 ~ 5 매우 좋음`·`1 없음 ~ 5 매우 강함`으로 적는다. 각 칩의 `aria-label`(`1 매우 나쁨` 등)·`data-sleep-q`·`data-stress` 값과 저장·해제·`오늘`/`달력`/`분석` 표시는 v19와 같다.
+- **버전**: `?v=20` · 서비스 워커 캐시 `sr-practice-v21`.
 
 ## v19 추가 (2026-12-31)
 
@@ -54,7 +59,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v2`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v21`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
