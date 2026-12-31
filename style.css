@@ -5,6 +5,15 @@
    · 최소 글씨 14px(100%), 터치 버튼 44px 이상, 한 줄 버튼 그룹은 균등 너비
    ========================================================================== */
 
+/* 대념처경 본문 전용 — 대한불교조계종 석보체 '가는' TTF 원본을 그대로 씁니다(서브셋·변환 없음). */
+@font-face {
+  font-family: "Seokbo";
+  src: url("fonts/Seokbo.ttf?v=23") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   --paper: #F2F6F2;          /* 바탕 — 연한 초록 기운 */
   --card: #FFFFFF;           /* 카드 표면 */
@@ -692,25 +701,26 @@ html[data-fs="150"] .subtabs--5 .subtab { font-size: clamp(13px, 3.3vw, 15px); l
 .chant-p:last-child { margin-bottom: 0; }
 .mn10-line {
   margin: 0 0 14px;
-  font-family: var(--sans);
+  font-family: "Seokbo", var(--serif);
   font-size: 1.08rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.85;
   letter-spacing: 0;
   word-break: keep-all;
+  text-align: justify;
 }
 .mn10-line:last-child { margin-bottom: 0; }
 .mn10-indent { text-indent: 1em; }
 .mn10-num {
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 1.55em; height: 1.55em; padding: 0 .28em; margin-right: .4em;
-  font-size: .875rem; font-weight: 700; line-height: 1; letter-spacing: 0;
+  font-family: var(--sans); font-size: .875rem; font-weight: 700; line-height: 1; letter-spacing: 0;
   color: var(--accent-2); background: var(--accent-soft);
   border: 1.5px solid var(--accent); border-radius: 5px;
   vertical-align: .12em; font-variant-numeric: tabular-nums;
   text-indent: 0; white-space: nowrap;
 }
-.mn10-end { text-align: right; margin-top: 18px; }
+.mn10-line.mn10-end { text-align: right; margin-top: 18px; }
 .chant-sourcebox { background: #F7FAF7; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
 .chant-sourcebox--foot { margin-top: 14px; margin-bottom: 0; }
 .chant-source { font-size: .875rem; color: var(--muted); margin: 0; line-height: 1.5; word-break: keep-all; }

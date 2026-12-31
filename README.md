@@ -3,9 +3,16 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=22
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=23
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v23 정리 (2026-12-31)
+
+- **대념처경 본문 글씨체**: `독송 → 대념처경` 본문(`.mn10-line`)을 대한불교조계종 무료 배포 **석보체**(내부 이름 `석보체 가는` / `Seokbo Light`)로 바꿨다. `fonts/Seokbo.ttf`(3,295,444바이트, SHA-256 `5f95967415e5a32372552dabd856226c2ace83ad65a0d7d648a53474d3de6598`)를 개작·서브셋·포맷 변환 없이 원본 그대로 넣고 `@font-face`(`font-family: "Seokbo"`)로 불러온다. 굵기는 400(가는 굵기 그대로), 글자 크기는 1.08rem(보통 17.28px)을 유지한다.
+- **양쪽맞춤**: `.mn10-line`에 `text-align: justify`를 적용했다. `word-break: keep-all`·`line-height: 1.85`·첫 줄 들여쓰기(`.mn10-indent`)는 그대로이고, 문단 마지막 줄은 왼쪽 끝 정렬이다. 끝 문단 `.mn10-line.mn10-end`는 더 구체적인 규칙으로 우측 정렬을 보장한다.
+- **그대로 둔 것**: 사각 번호 배지(`.mn10-num`)는 `font-family: var(--sans)`(Pretendard 계열 산세리프)를 명시해 새 본문 글씨체를 물려받지 않는다. 소제목·출처·요약과 대념처경 외 다른 화면(오늘·독송 다른 경전·달력·일지·관리)은 건드리지 않았다. `data/mn10.js` 문단 101개·내용도 그대로다.
+- **버전**: `?v=23` · 서비스 워커 캐시 `sr-practice-v24`. `sw.js` ASSETS에 `./fonts/Seokbo.ttf?v=23`을 더했다.
 
 ## v22 정리 (2026-12-31)
 
@@ -76,7 +83,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v23`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v24`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -209,6 +216,7 @@ python3 -m http.server 8123
 | `make_green_shots.py` | 연한 초록 톤 최종 스크린샷(`browser/sr-green-*.png`) 캡처 |
 | `live_check.py` | GitHub Pages 라이브 첫 화면·리소스 200·`status` RPC만 호출·`sr-green-live-setup.png` 캡처 (쓰기 요청 없음) |
 | `qa_mn10_v22.py` | v22 대념처경(붓다선원 D22) 로컬 QA 52항목 — 문구·번호 1~22·들여쓰기 78·끝 문단 우측 정렬·4-5-1~4-5-4 중첩·장 바로가기·펼치기/접기·글자 크기 3단·390/1280 넘침·콘솔 오류 |
+| `qa_mn10_v23.py` | v23 대념처경 석보체·양쪽맞춤 로컬 QA — `.mn10-line` Seokbo 로드·굵기 400·`text-align: justify`, 끝 문단 우측 정렬, `.mn10-num` 산세리프 유지, 100/150%·1280 넘침, 문단 101개 내용 일치, 장 바로가기·접기, 콘솔 오류 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.
