@@ -3,9 +3,13 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=30
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=31
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v31 정리 (2026-12-31)
+
+- **꼬리말 버튼 문구 `오늘 화면으로` → `오늘`**: `#backTodayBtn` 문구를 두 글자 `오늘`로 줄이고 `.back-today-btn`을 `width: auto; min-width: 120px; max-width: 180px; padding: 0 32px` 알약형(높이 46px 유지)으로 다듬었다. 그 밖의 화면·기능·데이터는 v30 그대로다. **버전** `?v=31` · 서비스 워커 캐시 `sr-practice-v32`(`index.html` 버전 쿼리 7개·`sw.js` ASSETS). **로컬 QA** `work/sr-practice-app-qa/qa_back_today_v31.py` 130항목 통과 · **라이브 QA** `live_check_v31.py` 통과. 스크린샷: `browser/sr_v31_back_today_short.png`.
 
 ## v30 정리 (2026-12-31)
 
@@ -149,7 +153,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v31`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v32`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -292,6 +296,8 @@ python3 -m http.server 8123
 | `live_check_v29.py` | v29 라이브 QA — `?v=29` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v30`·오늘 숨김/독송·영가전에·달력·일지·관리 표시·클릭 복귀·콘솔 오류 0 |
 | `qa_diamond_v30.py` | v30 금강경(조계종 표준) 로컬 QA 101항목 — `data/diamond.js`(`window.DIAMOND`)와 원본 `sutra.js` 100% 일치(32분·1,092구·5,147자·MAKER 없음), 32분 화면 DOM 일치, 도구 바(한자·번역·화면 켜짐·독송 시계), 독송/게송/안내 3탭, 송경의식 3독 염주, 송경의식→제1분→제32분→회향, 이어 읽기·시계, 원본 링크·`오늘 화면으로`, HANBatang·한자 452자 토푸 0, 100/125/150%·1280 넘침 0, 회귀 16개 화면, 콘솔 오류 0 |
 | `live_check_v30.py` | v30 라이브 QA — `?v=30` HTTP 200·자산 SHA-256 일치(`data/diamond.js` 포함)·`sw.js` `sr-practice-v31`·금강경 32분·도구 토글·원본 링크·콘솔 오류 0 |
+| `qa_back_today_v31.py` | v31 `오늘` 버튼 로컬 QA 130항목 — 오늘 탭 숨김, 16개 화면(독송 전체·영가전에·금강경 회향·달력·일지 기록/분석·관리) 문구 `오늘`·높이 46px+·너비 120px·클릭 복귀(scrollY 0·숨김), 금강경 회향 맨 아래 스크린샷, 100/125/150%·1280 넘침 0, 영가전에 168줄·대념처경 v26·축원 v27 회귀, 콘솔 오류 0 |
+| `live_check_v31.py` | v31 라이브 QA — `?v=31` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v32`·버튼 문구 `오늘`·클릭 복귀·콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.
