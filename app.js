@@ -51,10 +51,9 @@
     sutraId: null,            // null(6종 목록) | 'diamond' | 'cheonsu' | 'sinmyo' | 'yakchang' | 'beopseong' | 'yeongga'
     sutraScript: 'ko',        // 'ko' | 'both' | 'zh' — 천수경·신묘·약찬게·법성게
     dmTab: 'recite',          // 금강경 안쪽 탭 — 'recite'(독송) | 'gathas'(게송) | 'learn'(안내)
-    dmView: 'text',           // 금강경 독송 단계 — 'rite'(송경의식) | 'text'(제1~32분) | 'hoe'(회향)
     dmToc: false,             // 1~32분 목차 펼침
-    dmCh: 1,                  // 금강경 지금 보는 분(1~32)
-    dmHan: false,             // 한자 표시 (기기 로컬 sr_diamond_prefs)
+    dmCh: 1,                  // 금강경 지금 보고 있는 분(1~32) — 스크롤 위치로 갱신
+    dmMode: 'both',           // 표기 방식 — 'both'(한자 병기, 기본) | 'eum'(한글 음만) | 'han'(한문만)
     dmKor: false,             // 번역 표시 (기기 로컬 sr_diamond_prefs)
     dmAwake: false,           // 화면 켜짐(Wake Lock)
     calMonth: C.todayStr().slice(0, 7),
@@ -94,7 +93,7 @@
 
   // 금강경(v30) 상태 — 이어 읽기·표시 설정은 기기 로컬에만 저장한다(5단계 독송 집계·DB 무관)
   const DM_STATE_KEY = 'sr_diamond_state';   // { bun: 제N분, doneDay: 'YYYY-MM-DD', doneAt: iso }
-  const DM_PREF_KEY = 'sr_diamond_prefs';    // { han: 0|1, kor: 0|1 }
+  const DM_PREF_KEY = 'sr_diamond_prefs';    // { mode: 'both'|'eum'|'han', kor: 0|1 }
   const DM_ORIGIN = 'https://shesrab.github.io/geumganggyeong/';
   let dmBeads = [0, 0, 0, 0];                // 송경의식 진언별 3독 염주 점(0~3)
   let dmClockSec = 0, dmClockRun = false, dmClockTimer = null;
@@ -1163,11 +1162,13 @@
   function dmPrefsLoad() {
     try {
       const p = JSON.parse(localStorage.getItem(DM_PREF_KEY) || '{}') || {};
-      state.dmHan = !!p.han; state.dmKor = !!p.kor;
-    } catch (e) { state.dmHan = false; state.dmKor = false; }
+      // v30의 han(한자 표시)만 있던 설정은 새 mode가 없으면 쓰지 않는다 — 이제 기본이 'both'(한자 병기)다.
+      state.dmMode = (p.mode === 'both' || p.mode === 'eum' || p.mode === 'han') ? p.mode : 'both';
+      state.dmKor = !!p.kor;
+    } catch (e) { state.dmMode = 'both'; state.dmKor = false; }
   }
   function dmPrefsSave() {
-    try { localStorage.setItem(DM_PREF_KEY, JSON.stringify({ han: state.dmHan ? 1 : 0, kor: state.dmKor ? 1 : 0 })); } catch (e) {}
+    try { localStorage.setItem(DM_PREF_KEY, JSON.stringify({ mode: state.dmMode, kor: state.dmKor ? 1 : 0 })); } catch (e) {}
   }
   function dmStateLoad() {
     try { return JSON.parse(localStorage.getItem(DM_STATE_KEY) || '{}') || {}; } catch (e) { return {}; }
@@ -1256,7 +1257,67 @@
       dmAwakeRequest();
     }
   }
-  function dmAfterRender() { dmClockPaint(); dmAwakePaint(); }
+  function dmAfterRender() {
+    dmClockPaint(); dmAwakePaint();
+    if (state.dmTab === 'recite' && state.sutraId === 'diamond') dmWatchStart(); else dmWatchStop();
+  }
+
+  // 스크롤 위치로 지금 읽는 분(1~32)을 감지해 sr_diamond_state.bun 에 남긴다(이어 읽기·목차 현재 분)
+  let dmWatch = null;
+  function dmWatchStop() {
+    if (dmWatch) { try { dmWatch.disconnect(); } catch (e) {} dmWatch = null; }
+  }
+  function dmWatchStart() {
+    dmWatchStop();
+    if (typeof IntersectionObserver !== 'function') return;
+    const secs = document.querySelectorAll('#chantContent section.dm-ch[data-dm-bun]');
+    if (!secs.length) return;
+    dmWatch = new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        const n = Math.round(Number(en.target.getAttribute('data-dm-bun')) || 0);
+        if (n < 1 || n > dmTotal() || n === state.dmCh) return;
+        state.dmCh = n;
+        dmStateSave({ bun: n });
+        dmTocCurPaint();
+      });
+    }, { rootMargin: '-70px 0px -55% 0px' });
+    Array.prototype.forEach.call(secs, function (s) { dmWatch.observe(s); });
+  }
+  function dmTocCurPaint() {
+    Array.prototype.forEach.call(document.querySelectorAll('#chantContent .dm-toc__btn'), function (b) {
+      const on = Number(b.getAttribute('data-dm-ch')) === state.dmCh;
+      b.classList.toggle('is-cur', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function dmScrollToId(id) {
+    const el = $(id);
+    if (!el) return;
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { el.scrollIntoView(); }
+  }
+  // 표기 방식 전환 — 화면을 다시 그리지 않고 제자리에서 바꿔 읽던 자리를 지킨다(원본 syncTools 방식)
+  function dmSetMode(m) {
+    if (m !== 'both' && m !== 'eum' && m !== 'han') return;
+    const root = document.querySelector('#chantContent .dm');
+    let anchor = null, before = 0;
+    if (root) {
+      anchor = Array.prototype.slice.call(root.querySelectorAll('.dm-u')).filter(function (u) { return u.getBoundingClientRect().bottom > 120; })[0] || null;
+      before = anchor ? anchor.getBoundingClientRect().top : 0;
+    }
+    state.dmMode = m;
+    dmPrefsSave();
+    if (root) root.setAttribute('data-mode', m);
+    Array.prototype.forEach.call(document.querySelectorAll('#chantContent [data-dm-mode]'), function (b) {
+      b.setAttribute('aria-pressed', b.getAttribute('data-dm-mode') === m ? 'true' : 'false');
+    });
+    if (anchor) {
+      const de = document.documentElement, prev = de.style.scrollBehavior;
+      de.style.scrollBehavior = 'auto';
+      window.scrollBy(0, anchor.getBoundingClientRect().top - before);
+      de.style.scrollBehavior = prev;
+    }
+  }
 
   // 송경의식 3독 염주 점 — 0→1→2→3, 다시 누르면 그 자리까지 줄고 초기화는 0
   function dmBeadCount(ri) { return dmBeads[ri] || 0; }
@@ -1269,19 +1330,29 @@
     });
   }
 
-  function dmLineHtml(eum, han, kor) {
-    return '<div class="dm-line"><span class="dm-line__e">' + esc(eum) + '</span>' +
-      (han ? '<span class="dm-line__h">' + esc(han) + '</span>' : '') +
-      (kor ? '<span class="dm-line__k">' + esc(kor) + '</span>' : '') + '</div>';
+  // 글자 하나 = 한글 음(위) · 한자(아래) 한 칸. 구(句) 안에서 글자끼리 세로로 맞춘다.
+  // 원본 「소리 내어 읽는 금강경」의 unit(han, eum) 그대로 — 글자 수가 어긋난 구는 짝짓지 않고 주묵색으로 눈에 띄게 둔다.
+  function dmUnit(han, eum) {
+    const h = Array.from(String(han == null ? '' : han)), e = Array.from(String(eum == null ? '' : eum));
+    if (h.length !== e.length) {
+      return '<span class="dm-u" data-bad="1"><span class="dm-c"><span class="dm-e">' + esc(eum) + '</span><span class="dm-h">' + esc(han) + '</span></span></span>';
+    }
+    return '<span class="dm-u">' + e.map(function (c, i) {
+      return '<span class="dm-c"><span class="dm-e">' + esc(c) + '</span><span class="dm-h">' + esc(h[i]) + '</span></span>';
+    }).join('') + '</span>';
   }
   function dmRiteHtml() {
-    let h = '<div class="dm-sec-head"><p class="dm-eyebrow">경을 펴기 전에</p><h3 class="dm-h">송경의식</h3></div>';
+    let h = '<div class="dm-sec-head"><p class="dm-eyebrow">경을 펴기 전에</p><h3 class="dm-hd">송경의식</h3></div>';
     h += '<ol class="dm-rites">';
     DM.rites.forEach(function (r, ri) {
       h += '<li class="dm-rite"><div class="dm-rite__nm">' + esc(r.nm) + '</div>' +
         '<p class="dm-rite__mean">' + esc(r.mean) + '</p>';
       if (r.lines) {
-        h += '<div class="dm-rite__lines">' + r.lines.map(function (l) { return dmLineHtml(l[0], l[1], l[2]); }).join('') + '</div>';
+        // 개경게 — 한 줄씩 음(위)·한자(아래) 병기 + 그 아래 우리말 뜻
+        h += '<div class="dm-rite__lines">' + r.lines.map(function (l) {
+          return '<div class="dm-rline">' + dmUnit(l[1], l[0]) +
+            (l[2] ? '<p class="dm-rline__k">' + esc(l[2]) + '</p>' : '') + '</div>';
+        }).join('') + '</div>';
       } else {
         h += '<p class="dm-rite__txt">' + esc(r.txt) + '</p>';
       }
@@ -1316,18 +1387,20 @@
   }
   function dmChapterHtml(n) {
     const ch = DM.chapters[n - 1];
-    let h = '<section class="dm-ch" data-dm-bun="' + ch.n + '">';
+    let h = '<section class="dm-ch" id="dm-bun-' + ch.n + '" data-dm-bun="' + ch.n + '" aria-label="제' + ch.n + '분 ' + esc(ch.t) + '">';
     h += '<div class="dm-head"><span class="dm-head__n">제' + ch.n + '분</span>' +
-      '<h3 class="dm-head__title" id="dmChTitle">' + esc(ch.t) + ' <span class="dm-head__th">' + esc(ch.th) + '</span></h3>' +
+      '<h3 class="dm-head__title">' + esc(ch.t) + ' <span class="dm-head__th">' + esc(ch.th) + '</span></h3>' +
       '<p class="dm-head__sub">' + esc(ch.sub) + '</p></div>';
     h += '<div class="dm-body">';
     dmSegs(ch).forEach(function (seg) {
       if (seg.type === 'flow') {
-        h += '<div class="dm-seg"><p class="dm-eum">' + esc(seg.e.join(' ')) + '</p>' +
-          '<p class="dm-han">' + esc(seg.h.join(' ')) + '</p></div>';
+        // 흐름 구(句) — 구 사이만 띄우고 글자마다 음(위)·한자(아래)를 맞춰 줄바꿈한다
+        h += '<div class="dm-flow">' + seg.e.map(function (e, i) { return dmUnit(seg.h[i], e); }).join('') + '</div>';
       } else {
-        h += '<div class="dm-verse"><div class="dm-verse__eum">' + seg.e.map(function (t) { return '<p class="dm-verse__line">' + esc(t) + '</p>'; }).join('') + '</div>' +
-          '<div class="dm-verse__han">' + seg.h.map(function (t) { return '<p class="dm-verse__line">' + esc(t) + '</p>'; }).join('') + '</div></div>';
+        // 사구게 — 한 구 한 줄로 세우고 왼쪽 초록 괘선·연한 초록 바탕
+        h += '<div class="dm-verse">' + seg.e.map(function (e, i) {
+          return '<div class="dm-vline">' + dmUnit(seg.h[i], e) + '</div>';
+        }).join('') + '</div>';
       }
     });
     if (ch.kor && ch.kor.length) {
@@ -1341,10 +1414,13 @@
     const doneToday = st.doneDay === C.todayStr();
     let h = '<div class="dm-hoe">';
     h += '<p class="dm-eyebrow">경을 덮은 뒤에</p>';
-    h += '<h3 class="dm-h">회향게</h3>';
+    h += '<h3 class="dm-hd dm-hd--center">회향게</h3>';
     h += '<p class="dm-hoe__lead">지은 공덕을 나에게 두지 않고 모두에게 돌립니다' +
       (dmClockSec > 0 ? '<br>이번에 ' + Math.floor(dmClockSec / 60) + '분 ' + (dmClockSec % 60) + '초를 읽으셨습니다' : '') + '</p>';
-    h += '<div class="dm-hoe__lines">' + DM.hoehyang.map(function (l) { return dmLineHtml(l[0], l[1], l[2]); }).join('') + '</div>';
+    h += '<div class="dm-hoe__lines">' + DM.hoehyang.map(function (l) {
+      return '<div class="dm-hline">' + dmUnit(l[1], l[0]) +
+        (l[2] ? '<p class="dm-hline__k">' + esc(l[2]) + '</p>' : '') + '</div>';
+    }).join('') + '</div>';
     h += '<div class="dm-donewrap"><button type="button" class="btn block big ' + (doneToday ? 'is-done' : 'primary') + ' dm-done" data-dm-done>' +
       (doneToday ? ('✓ 금강경 독송 마침 · ' + clockOf(st.doneAt)) : '금강경 독송 마침') + '</button>';
     h += '<p class="dm-donehint">' + (doneToday ? '다시 누르면 취소됩니다 · 이 기기에만 남깁니다.' : '이 기기에만 오늘 읽음으로 남깁니다.') + '</p></div>';
@@ -1360,21 +1436,37 @@
       dmStateSave({ doneDay: C.todayStr(), doneAt: nowIso() });
       toast('금강경 독송을 마쳤습니다.');
     }
-    renderChantContent();
+    // 제자리에서 버튼만 바꾼다 — 연속 스크롤 맨 아래(회향)에서 맨 위로 튀지 않게
+    const st2 = dmStateLoad();
+    const doneToday = st2.doneDay === C.todayStr();
+    const btn = document.querySelector('#chantContent .dm-done');
+    if (btn) {
+      btn.classList.toggle('is-done', doneToday);
+      btn.classList.toggle('primary', !doneToday);
+      btn.textContent = doneToday ? ('✓ 금강경 독송 마침 · ' + clockOf(st2.doneAt)) : '금강경 독송 마침';
+    }
+    const hint = document.querySelector('#chantContent .dm-donehint');
+    if (hint) hint.textContent = doneToday ? '다시 누르면 취소됩니다 · 이 기기에만 남깁니다.' : '이 기기에만 오늘 읽음으로 남깁니다.';
   }
   function dmGathasHtml() {
     let h = '<div class="dm-gathas">';
     DM.gathas.forEach(function (g) {
+      // ' / '로 나눈 각 구를 음(위)·한자(아래)로 병기한다
+      const eParts = g.eum.split(' / '), hParts = g.han.split(' / ');
+      const lines = eParts.map(function (ep, i) {
+        const hp = hParts[i] || '';
+        const et = ep.split(' ').filter(Boolean), ht = hp.split(' ').filter(Boolean);
+        if (et.length !== ht.length) return '<div class="dm-gline">' + dmUnit(hp, ep) + '</div>';
+        return '<div class="dm-gline">' + et.map(function (t, k) { return dmUnit(ht[k], t); }).join('') + '</div>';
+      }).join('');
       h += '<article class="dm-gatha"><div class="dm-gatha__bun">' + esc(g.bun) + '</div>' +
-        '<p class="dm-gline dm-gline--eum">' + g.eum.split(' / ').map(esc).join('<br>') + '</p>' +
-        '<p class="dm-gline dm-gline--han">' + g.han.split(' / ').map(esc).join('<br>') + '</p>' +
-        '<p class="dm-gkor">' + esc(g.kor) + '</p></article>';
+        lines + (g.kor ? '<p class="dm-gkor">' + esc(g.kor) + '</p>' : '') + '</article>';
     });
     h += '</div>';
     return h;
   }
   function dmLearnHtml() {
-    let h = '<div class="dm-learn"><p class="dm-eyebrow">읽기 전에</p><h3 class="dm-h">금강경이란</h3>';
+    let h = '<div class="dm-learn"><p class="dm-eyebrow">읽기 전에</p><h3 class="dm-hd">금강경이란</h3>';
     DM.learn.forEach(function (s, i) {
       h += '<details class="dm-acc"' + (i === 0 ? ' open' : '') + '><summary><span class="dm-acc__i">' + esc(s.i) + '</span>' + esc(s.t) +
         '<span class="dm-acc__caret" aria-hidden="true">›</span></summary><div class="dm-acc__body">' + s.body + '</div></details>';
@@ -1391,70 +1483,57 @@
     return h;
   }
   function dmStepsHtml() {
-    const v = state.dmView;
-    return '<div class="dm-steps" role="group" aria-label="금강경 독송 단계">' +
-      '<button type="button" class="dm-step" data-dm-view="rite" aria-pressed="' + (v === 'rite' ? 'true' : 'false') + '">송경의식</button>' +
-      '<button type="button" class="dm-step" data-dm-toc-toggle aria-pressed="' + (v === 'text' && state.dmToc ? 'true' : 'false') + '">제1~32분 목차</button>' +
-      '<button type="button" class="dm-step" data-dm-view="hoe" aria-pressed="' + (v === 'hoe' ? 'true' : 'false') + '">회향</button>' +
-      '</div>';
-  }
-  function dmNavHtml() {
-    return '<div class="dm-nav">' +
-      '<button type="button" class="btn dm-nav__btn" data-dm-go="prev"' + (state.dmView === 'rite' ? ' disabled' : '') + '>← 이전</button>' +
-      '<button type="button" class="btn dm-nav__btn" data-dm-go="next"' + (state.dmView === 'hoe' ? ' disabled' : '') + '>다음 →</button>' +
+    // 빠른 이동 — 숨기는 탭이 아니라 각 자리로 부드럽게 점프한다
+    return '<div class="dm-steps" role="group" aria-label="금강경 빠른 이동">' +
+      '<button type="button" class="dm-step" data-dm-jump="rite">송경의식</button>' +
+      '<button type="button" class="dm-step" data-dm-toc-toggle aria-pressed="' + (state.dmToc ? 'true' : 'false') + '">제1~32분 목차</button>' +
+      '<button type="button" class="dm-step" data-dm-jump="hoe">회향</button>' +
       '</div>';
   }
   function dmResumeHtml() {
     if (state.dmTab !== 'recite') return '';
     const bun = dmSavedBun();
     if (!(bun > 1)) return '';
-    if (state.dmView === 'text' && state.dmCh === bun) return '';
     return '<button type="button" class="dm-resume" data-dm-resume="' + bun + '">이어 읽기 · 제' + bun + '분 ' + esc(DM.chapters[bun - 1].t) + '</button>';
   }
-  function dmGo(dir) {
-    const total = dmTotal();
-    if (state.dmView === 'rite') {
-      if (dir === 'next') { state.dmView = 'text'; state.dmCh = 1; state.dmToc = false; dmStateSave({ bun: 1 }); }
-    } else if (state.dmView === 'text') {
-      const n = state.dmCh;
-      if (dir === 'prev') { if (n <= 1) state.dmView = 'rite'; else { state.dmCh = n - 1; dmStateSave({ bun: n - 1 }); } }
-      else if (dir === 'next') { if (n >= total) state.dmView = 'hoe'; else { state.dmCh = n + 1; dmStateSave({ bun: n + 1 }); } }
-      state.dmToc = false;
-    } else if (state.dmView === 'hoe') {
-      if (dir === 'prev') { state.dmView = 'text'; state.dmCh = total; state.dmToc = false; dmStateSave({ bun: total }); }
-    }
-    renderChantContent();
-    window.scrollTo(0, 0);
+  function dmToolsHtml() {
+    // 1줄: 표기 방식 3등분(한자 병기 · 한글 음만 · 한문만)  2줄: 번역 · 화면 켜짐 · 독송 시계(00:00 · 초기화)
+    const modes = [['both', '한자 병기'], ['eum', '한글 음만'], ['han', '한문만']];
+    let h = '<div class="dm-tools" role="group" aria-label="금강경 읽기 도구">';
+    h += '<div class="seg3 dm-modes" role="group" aria-label="금강경 표기 방식">' + modes.map(function (m) {
+      return '<button type="button" class="seg-btn dm-mode" id="dmMode_' + m[0] + '" data-dm-mode="' + m[0] + '" aria-pressed="' + (state.dmMode === m[0] ? 'true' : 'false') + '">' + m[1] + '</button>';
+    }).join('') + '</div>';
+    h += '<div class="dm-tools__row2">' +
+      '<button type="button" class="dm-pill" id="dmKorBtn" data-dm-toggle="kor" aria-pressed="' + (state.dmKor ? 'true' : 'false') + '">번역</button>' +
+      '<button type="button" class="dm-pill" id="dmAwakeBtn" data-dm-awake aria-pressed="' + (state.dmAwake ? 'true' : 'false') + '">화면 켜짐</button>' +
+      '<button type="button" class="dm-pill dm-pill--clock" id="dmClockBtn" data-dm-clock="toggle" aria-pressed="' + (dmClockRun ? 'true' : 'false') + '" aria-label="독송 시계 시작·정지"><span class="dm-clock__t" id="dmClock">' + dmClockFmt(dmClockSec) + '</span></button>' +
+      '<button type="button" class="dm-pill dm-pill--reset" id="dmClockReset" data-dm-clock="reset" aria-label="독송 시계 초기화"' + (dmClockSec > 0 ? '' : ' hidden') + '>초기화</button>' +
+      '</div>';
+    h += '</div>';
+    return h;
   }
   function diamondHtml() {
     if (!DM || !DM.chapters || DM.chapters.length !== 32) return sutraBackHtml() + '<p class="hint">금강경 자료를 불러오지 못했습니다.</p>';
     const n = dmChOf(state.dmCh);
     state.dmCh = n;
     if (state.dmTab !== 'recite' && state.dmTab !== 'gathas' && state.dmTab !== 'learn') state.dmTab = 'recite';
-    if (state.dmView !== 'rite' && state.dmView !== 'text' && state.dmView !== 'hoe') state.dmView = 'text';
     let h = sutraBackHtml();
     h += '<div class="chant-stage-head dm-tophead"><h2>금강경 <span class="sutra-hanja-title">金剛般若波羅蜜經</span></h2></div>';
     h += '<p class="dm-src">조계종 표준 · 1~32분</p>';
-    h += '<div class="dm-tools" role="group" aria-label="금강경 읽기 도구">' +
-      '<button type="button" class="dm-pill" id="dmHanBtn" data-dm-toggle="han" aria-pressed="' + (state.dmHan ? 'true' : 'false') + '">한자</button>' +
-      '<button type="button" class="dm-pill" id="dmKorBtn" data-dm-toggle="kor" aria-pressed="' + (state.dmKor ? 'true' : 'false') + '">번역</button>' +
-      '<button type="button" class="dm-pill" id="dmAwakeBtn" data-dm-awake aria-pressed="' + (state.dmAwake ? 'true' : 'false') + '">화면 켜짐</button>' +
-      '<button type="button" class="dm-pill dm-pill--clock" id="dmClockBtn" data-dm-clock="toggle" aria-pressed="' + (dmClockRun ? 'true' : 'false') + '" aria-label="독송 시계 시작·정지"><span class="dm-clock__t" id="dmClock">' + dmClockFmt(dmClockSec) + '</span></button>' +
-      '<button type="button" class="dm-pill dm-pill--reset" id="dmClockReset" data-dm-clock="reset" aria-label="독송 시계 초기화"' + (dmClockSec > 0 ? '' : ' hidden') + '>초기화</button>' +
-      '</div>';
+    h += dmToolsHtml();
     h += '<div class="subtabs subtabs--3 dm-subtabs" role="group" aria-label="금강경 보기">' +
       [['recite', '독송'], ['gathas', '게송'], ['learn', '안내']].map(function (t) {
         return '<button type="button" class="subtab" data-dm-tab="' + t[0] + '" aria-pressed="' + (state.dmTab === t[0] ? 'true' : 'false') + '">' + t[1] + '</button>';
       }).join('') + '</div>';
-    h += dmResumeHtml();
-    h += '<div class="dm" data-han="' + (state.dmHan ? '1' : '0') + '" data-kor="' + (state.dmKor ? '1' : '0') + '">';
+    if (state.dmTab === 'recite') h += dmResumeHtml();
+    h += '<div class="dm" data-mode="' + state.dmMode + '" data-kor="' + (state.dmKor ? '1' : '0') + '">';
     if (state.dmTab === 'recite') {
+      // 연속 스크롤 — 송경의식 → 제1분 → … → 제32분 → 회향게까지 한 페이지에 이어서(← 이전/다음 → 없음)
       h += dmStepsHtml();
-      if (state.dmView === 'text' && state.dmToc) h += dmTocHtml(n);
-      if (state.dmView === 'rite') h += dmRiteHtml();
-      else if (state.dmView === 'hoe') h += dmHoeHtml();
-      else h += dmChapterHtml(n);
-      h += dmNavHtml();
+      h += '<div class="dm-toc-wrap"' + (state.dmToc ? '' : ' hidden') + '>' + dmTocHtml(n) + '</div>';
+      h += '<section class="dm-sec dm-sec--rite" id="dm-sec-rite" aria-label="송경의식">' + dmRiteHtml() + '</section>';
+      for (let i = 0; i < DM.chapters.length; i++) h += dmChapterHtml(DM.chapters[i].n);
+      h += '<section class="dm-sec dm-sec--hoe" id="dm-sec-hoe" aria-label="회향게">' + dmHoeHtml() + '</section>';
     } else if (state.dmTab === 'gathas') {
       h += dmGathasHtml();
     } else {
@@ -1544,15 +1623,14 @@
     if (state.sutraId === 'diamond') dmAfterRender();
   }
   function openSutra(id) {
-    if (state.sutraId === 'diamond' && id !== 'diamond') { dmClockStop(); dmAwakeRelease(); }
+    if (state.sutraId === 'diamond' && id !== 'diamond') { dmClockStop(); dmAwakeRelease(); dmWatchStop(); }
     state.sutraId = id;
     state.sutraScript = 'ko';
     if (id === 'diamond') {
       dmPrefsLoad();
       state.dmTab = 'recite';
-      state.dmView = 'text';
       state.dmToc = false;
-      state.dmCh = 1;      // 이어 읽기는 배너로 바로 이동한다
+      state.dmCh = dmSavedBun() || 1;   // 목차 현재 분 표시용 — 실제 이동은 상단 '이어 읽기' 배너로
       dmBeads = DM.rites ? DM.rites.map(function () { return 0; }) : [];
     }
     renderChantContent();
@@ -2232,6 +2310,7 @@
     const onDiamond = state.chantMode === 'sutra' && state.sutraId === 'diamond';
     $('chantContent').classList.toggle('chant-card--diamond', onDiamond);
     if (!onDiamond && (state.dmAwake || dmClockRun || dmWantAwake)) { dmAwakeRelease(); dmClockStop(); }
+    if (!onDiamond) dmWatchStop();
     if (state.chantMode === 'sutra') { renderSutraContent(); return; }
     const day = state.chantDay, stage = state.chantStage;
     const st = STAGES.find(function (s) { return s.key === stage; }) || STAGES[0];
@@ -3001,7 +3080,7 @@
   // ==========================================================================
   function switchView(view, opts) {
     state.view = view;
-    if (view !== 'chant') { dmClockStop(); dmAwakeRelease(); }
+    if (view !== 'chant') { dmClockStop(); dmAwakeRelease(); dmWatchStop(); }
     ['today', 'chant', 'calendar', 'journal', 'manage'].forEach(function (v) { $('view-' + v).hidden = (v !== view); });
     Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'), function (b) {
       if (b.getAttribute('data-view') === view) b.setAttribute('aria-current', 'page');
@@ -4081,52 +4160,43 @@
         window.scrollTo(0, 0);
         return;
       }
-      const dmv = e.target.closest('[data-dm-view]');
-      if (dmv) {
-        state.dmView = dmv.getAttribute('data-dm-view');
-        state.dmToc = false;
-        renderChantContent();
-        window.scrollTo(0, 0);
-        return;
-      }
+      // 빠른 이동 — 송경의식 · 회향으로 부드럽게 점프(숨기는 탭이 아니다)
+      const dmjump = e.target.closest('[data-dm-jump]');
+      if (dmjump) { dmScrollToId('dm-sec-' + dmjump.getAttribute('data-dm-jump')); return; }
       if (e.target.closest('[data-dm-toc-toggle]')) {
-        if (state.dmView === 'text' && state.dmToc) state.dmToc = false;
-        else { state.dmView = 'text'; state.dmToc = true; }
-        renderChantContent();
-        window.scrollTo(0, 0);
+        state.dmToc = !state.dmToc;
+        const wrap = document.querySelector('#chantContent .dm-toc-wrap');
+        if (wrap) wrap.hidden = !state.dmToc;
+        const tb = document.querySelector('#chantContent [data-dm-toc-toggle]');
+        if (tb) tb.setAttribute('aria-pressed', state.dmToc ? 'true' : 'false');
+        if (state.dmToc) dmTocCurPaint();
         return;
       }
       const dmc = e.target.closest('[data-dm-ch]');
       if (dmc) {
+        // 한 분을 누르면 목차를 닫고 그 분으로 부드럽게 스크롤
         const v = dmChOf(dmc.getAttribute('data-dm-ch'));
-        state.dmView = 'text'; state.dmToc = false; state.dmCh = v;
-        dmStateSave({ bun: v });
-        renderChantContent();
-        window.scrollTo(0, 0);
+        state.dmCh = v; state.dmToc = false;
+        const wrap = document.querySelector('#chantContent .dm-toc-wrap');
+        if (wrap) wrap.hidden = true;
+        const tb = document.querySelector('#chantContent [data-dm-toc-toggle]');
+        if (tb) tb.setAttribute('aria-pressed', 'false');
+        dmTocCurPaint();
+        dmScrollToId('dm-bun-' + v);
         return;
       }
-      const dmg = e.target.closest('[data-dm-go]');
-      if (dmg) { dmGo(dmg.getAttribute('data-dm-go')); return; }
       const dmr = e.target.closest('[data-dm-resume]');
-      if (dmr) {
-        const v = dmChOf(dmr.getAttribute('data-dm-resume'));
-        state.dmTab = 'recite'; state.dmView = 'text'; state.dmToc = false; state.dmCh = v;
-        dmStateSave({ bun: v });
-        renderChantContent();
-        window.scrollTo(0, 0);
-        return;
-      }
+      if (dmr) { dmScrollToId('dm-bun-' + dmChOf(dmr.getAttribute('data-dm-resume'))); return; }
+      const dmm = e.target.closest('[data-dm-mode]');
+      if (dmm) { dmSetMode(dmm.getAttribute('data-dm-mode')); return; }
       const dmtog = e.target.closest('[data-dm-toggle]');
       if (dmtog) {
-        const which = dmtog.getAttribute('data-dm-toggle');
-        if (which === 'han') state.dmHan = !state.dmHan; else state.dmKor = !state.dmKor;
+        // 번역 토글 — 화면을 다시 그리지 않고 제자리에서 보이거나 숨긴다
+        state.dmKor = !state.dmKor;
         dmPrefsSave();
         const root = document.querySelector('#chantContent .dm');
-        if (root) {
-          root.setAttribute('data-han', state.dmHan ? '1' : '0');
-          root.setAttribute('data-kor', state.dmKor ? '1' : '0');
-        }
-        dmtog.setAttribute('aria-pressed', (which === 'han' ? state.dmHan : state.dmKor) ? 'true' : 'false');
+        if (root) root.setAttribute('data-kor', state.dmKor ? '1' : '0');
+        dmtog.setAttribute('aria-pressed', state.dmKor ? 'true' : 'false');
         return;
       }
       if (e.target.closest('[data-dm-awake]')) { dmAwakeToggle(); return; }

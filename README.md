@@ -3,9 +3,21 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=31
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=32
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v32 정리 (2026-12-31)
+
+- **금강경을 「소리 내어 읽는 금강경」식 글자 단위 한자 병기로**: 글자 하나가 한 칸 — 한글 음(위, `--dm-e: 1.24rem` = 100%에서 19.84px) + 한자(아래, `--dm-h: 0.875rem` = 14px, `#48604F`), 함초롬바탕(`HANBatang`). 원본 `unit(han, eum)` 구조 그대로 `.dm-u`(flex·wrap) 안에 `.dm-c`(세로 column) → `.dm-e` + `.dm-h`. 32분 1,092구 5,147자 + 개경게 4구 28자 + 회향게 4구 20자 = **1,100구 5,195칸** 모두 글자 수 1:1 (`data-bad` 0건, 어긋나면 원본처럼 주묵색 `#A8462E`). `html[data-fs]` 100/125/150%를 따라 음·한자가 함께 커진다(150% 29.76px/21px).
+- **적용 범위**: 송경의식 개경게(`r.lines`, 음·한자 병기 + 우리말 뜻), 제1~32분 본문(흐름 구 `.dm-flow` — 구 사이 간격만, 사구게 `.dm-verse` — 한 구 한 줄 `.dm-vline` + 왼쪽 초록 괘선 3px·연한 초록 바탕), 회향게(가운데 정렬 병기 + 뜻), 게송 탭(` / `로 나눈 구마다 병기 + 뜻). 진언 3종(`r.txt`)은 큰 함초롬바탕 글 그대로.
+- **표기 방식 3모드** (`sr_diamond_prefs.mode`, **기본 `both` = 한자 병기**): `한자 병기`(음 위+한자 아래) | `한글 음만`(`eum`, 한자 숨김) | `한문만`(`han`, 음 숨기고 한자를 본문 크기 19.84px·잉크색으로). 도구 바 1줄 3등분 세그먼트(높이 46px, `aria-pressed`) · 2줄 `번역`(기본 OFF, 기억) · `화면 켜짐` · `00:00`(+`초기화`). 안쪽 탭 `독송 | 게송 | 안내`. v30의 `han` 값만 있던 설정은 새 `mode`가 없으면 쓰지 않고 기본 `both`로 시작한다.
+- **연속 스크롤 읽기**: `← 이전` / `다음 →`·`.dm-nav`·`data-dm-go` 를 완전히 걷어내고 `독송` 탭을 열면 **송경의식 → 제1분 → … → 제32분 → 회향게 + `금강경 독송 마침`** 까지 한 페이지에 이어서 렌더한다(32개 `section.dm-ch#dm-bun-N` 동시 존재, 390px에서 세로 길이 약 28,000px). 상단 `.dm-steps` 3등분 `송경의식` · `제1~32분 목차` · `회향` 은 숨기는 탭이 아니라 각 자리로 `scrollIntoView({ behavior:'smooth', block:'start' })` 점프(`scroll-margin-top: 64px` — sticky 상단 바 52px 보정). `제1~32분 목차` 는 32분 격자(`.dm-toc-wrap`, 토글)를 열고 한 분을 누르면 목차를 닫고 그 분으로 스크롤하며 현재 분(`.is-cur`)을 표시한다.
+- **이어 읽기**: `IntersectionObserver`(`rootMargin: -70px 0px -55% 0px`)로 지금 보고 있는 분(1~32)을 감지해 `localStorage` `sr_diamond_state.bun` 에 저장. 다시 들어왔을 때 `bun > 1` 이면 상단에 `이어 읽기 · 제N분 제목` 배너(48px+)가 뜨고 누르면 `#dm-bun-N` 으로 부드럽게 스크롤. `금강경 독송 마침` 은 제자리에서 토글(맨 위로 튀지 않음). 기존 독송 5단계 집계·DB 무변경.
+- **맨 아래 영역 그대로**: 회향게 → `금강경 독송 마침` → 저본 출처 & `소리 내어 읽는 금강경 — 원본 페이지 보기`(`https://shesrab.github.io/geumganggyeong/`) → `오늘` 버튼 → `화엄세계` 링크.
+- **버전·캐시**: `?v=32` · 서비스 워커 캐시 `sr-practice-v33` (`index.html` 버전 쿼리 7곳·`sw.js` ASSETS). **무변경**: `data/diamond.js`·`data/sutras.js`·`data/mn10.js`·`data/chants.js`·`data/texts.js`·`data/lunar.js`·`calc.js`·`store.js`·`config.js`·`supabase/`·DB·`영가전에`·`대념처경`·`축원카드`.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_diamond_v32.py` **105항목 통과** (`report_diamond_v32.json`): 기본 `both`·`.dm-c` 세로 정렬(음 위/한자 아래, 중심 오차 ≤1px)·`data-bad` 0, 32분 연속 DOM·`← 이전/다음 →` 0개·y 좌표 순서, 3모드 전환·`번역` 토글·`sr_diamond_prefs` 새로고침 복원, 목차·점프 3곳·현재 분, `이어 읽기` 저장·배너·점프, 3독 염주, `독송 마침`(제자리 토글), 원본 링크·`오늘` 버튼, 게송·안내 탭, 독송 시계, HANBatang 한자 452자 토푸 0, 390×844 100/125/150%·1280×800 넘침 0·14px 미만 0·44px 미만 터치 0, 회귀(영가전에 168줄·대념처경 101문단·축원 3버튼·삼귀의·`오늘`), 콘솔 오류 0. 스크린샷: `browser/sr_v32_diamond_rite.png` · `sr_v32_diamond_ch1_pair.png` · `sr_v32_diamond_verse.png` · `sr_v32_diamond_mode_eum.png` · `sr_v32_diamond_mode_han.png` · `sr_v32_diamond_hoehyang.png` · `sr_v32_diamond_resume.png` · `sr_v32_diamond_desktop.png`.
+- **미확인**: 실제 휴대폰(Android Chrome)에서의 32분 연속 스크롤 체감 속도·서비스 워커 캐시 갱신·화면 켜짐(Wake Lock) 동작.
 
 ## v31 정리 (2026-12-31)
 
@@ -153,7 +165,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v32`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v33`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -298,6 +310,8 @@ python3 -m http.server 8123
 | `live_check_v30.py` | v30 라이브 QA — `?v=30` HTTP 200·자산 SHA-256 일치(`data/diamond.js` 포함)·`sw.js` `sr-practice-v31`·금강경 32분·도구 토글·원본 링크·콘솔 오류 0 |
 | `qa_back_today_v31.py` | v31 `오늘` 버튼 로컬 QA 130항목 — 오늘 탭 숨김, 16개 화면(독송 전체·영가전에·금강경 회향·달력·일지 기록/분석·관리) 문구 `오늘`·높이 46px+·너비 120px·클릭 복귀(scrollY 0·숨김), 금강경 회향 맨 아래 스크린샷, 100/125/150%·1280 넘침 0, 영가전에 168줄·대념처경 v26·축원 v27 회귀, 콘솔 오류 0 |
 | `live_check_v31.py` | v31 라이브 QA — `?v=31` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v32`·버튼 문구 `오늘`·클릭 복귀·콘솔 오류 0 |
+| `qa_diamond_v32.py` | v32 금강경 한자 병기·연속 스크롤 로컬 QA 105항목 — 기본 `both`·`.dm-c`(음 위·한자 아래, 중심 오차 ≤1px)·`.dm-u` 1100·`.dm-c` 5195·`data-bad` 0, 32분 연속 DOM·`← 이전/다음 →` 0개·세로 순서, 3모드(한자 병기·한글 음만·한문만)·`번역`·`sr_diamond_prefs` 복원, 목차 32분·점프 3곳, `이어 읽기` 감지·배너·점프, 3독 염주, 독송 마침 제자리 토글, 원본 링크·`오늘`, 게송·안내, 시계, HANBatang 토푸 0, 100/125/150%·1280 넘침 0, 회귀, 콘솔 오류 0 |
+| `live_check_v32.py` | v32 라이브 QA — `?v=32` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v33`·금강경 한자 병기 32분 연속·`← 이전/다음` 없음·회향 맨 아래 순서·`오늘` 클릭 복귀·콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.

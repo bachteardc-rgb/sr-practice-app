@@ -812,7 +812,7 @@ html[data-fs="150"] .card.chant-card--ygj { padding: 16px 10px; }
 html[data-fs="125"] .ygj-line { font-size: clamp(26px, 9vw, 39px); }
 html[data-fs="150"] .ygj-line { font-size: clamp(26px, 9.2vw, 40px); }
 
-/* 금강경 (v30) — 조계종 표준 금강반야바라밀경 · 송경의식·1~32분·회향 (초록 테마 평면 카드 · HANBatang) */
+/* 금강경 (v32) — 조계종 표준 금강반야바라밀경 · 글자 단위 한자 병기 · 연속 스크롤 (초록 테마 평면 카드 · HANBatang) */
 .chant-card.chant-card--diamond {
   padding: 14px 10px;
   margin-left: -6px; margin-right: -6px;
@@ -820,7 +820,12 @@ html[data-fs="150"] .ygj-line { font-size: clamp(26px, 9.2vw, 40px); }
 }
 html[data-fs="150"] .card.chant-card--diamond { padding: 14px 10px; }
 .dm-src { margin: -4px 0 10px; font-size: .875rem; font-weight: 600; color: var(--muted); line-height: 1.45; word-break: keep-all; }
-.dm-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; }
+/* 도구 바 — 1줄: 표기 방식 3등분(한자 병기 · 한글 음만 · 한문만)  2줄: 번역 · 화면 켜짐 · 독송 시계 */
+.dm-tools { display: grid; gap: 8px; margin: 0 0 10px; }
+.dm-modes { gap: 6px; }
+.dm-modes .seg-btn { min-height: 46px; padding: 6px 2px; font-size: .95rem; font-weight: 700; letter-spacing: -.02em; }
+html[data-fs="150"] .dm-modes .seg-btn { font-size: .86rem; padding-left: 2px; padding-right: 2px; letter-spacing: -.04em; }
+.dm-tools__row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .dm-pill {
   min-height: 44px; padding: 6px 12px; border: 1.5px solid var(--line-strong); border-radius: 999px;
   background: #fff; color: var(--ink); font: inherit; font-size: .875rem; font-weight: 700; line-height: 1.2;
@@ -848,7 +853,8 @@ html[data-fs="150"] .card.chant-card--diamond { padding: 14px 10px; }
   display: inline-flex; align-items: center; justify-content: center;
 }
 .dm-step[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
-.dm-toc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; }
+.dm-toc-wrap { margin: 0 0 12px; }
+.dm-toc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; }
 .dm-toc__btn {
   min-height: 46px; min-width: 0; padding: 4px 8px; border: 1.5px solid var(--line-strong); border-radius: 10px;
   background: #fff; color: var(--ink); font: inherit; font-size: .9rem; font-weight: 600; line-height: 1.25;
@@ -856,66 +862,81 @@ html[data-fs="150"] .card.chant-card--diamond { padding: 14px 10px; }
 }
 .dm-toc__btn.is-cur { background: var(--accent); border-color: var(--accent); color: #fff; }
 html[data-fs="150"] .dm-toc { grid-template-columns: 1fr; }
-.dm-head { margin: 2px 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--accent-soft); }
+/* 빠른 이동으로 내려간 자리 — sticky 상단 바(52px)에 제목이 가리지 않게 */
+.dm-sec--rite, .dm-sec--hoe, .dm-ch { scroll-margin-top: 64px; }
+.dm-ch { padding: 26px 0 4px; }
+.dm-sec--hoe { margin-top: 20px; padding-top: 24px; border-top: 1px solid var(--line); }
+.dm-head { margin: 0 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--accent-soft); }
 .dm-head__n { display: inline-block; margin-bottom: 4px; padding: 1px 8px; border-radius: 8px; background: var(--accent); color: #fff; font-size: .875rem; font-weight: 700; line-height: 1.5; }
 .dm-head__title { margin: 2px 0 2px; font-family: "HANBatang", var(--serif), serif; font-size: 1.3rem; font-weight: 700; line-height: 1.45; color: var(--accent-2); word-break: keep-all; }
 .dm-head__th { font-size: .95rem; font-weight: 400; color: var(--muted); margin-left: 2px; }
 .dm-head__sub { margin: 0; font-size: .95rem; color: var(--muted); line-height: 1.45; }
-.dm-seg { margin: 0 0 14px; }
-.dm-eum, .dm-han {
-  margin: 0; font-family: "HANBatang", var(--serif), serif; font-weight: 400; letter-spacing: 0;
-  word-break: normal; overflow-wrap: break-word; text-align: justify;
+/* 글자 단위 병기 — 한 칸에 한글 음(위) · 한자(아래). rem이라 html[data-fs] 100/125/150%를 따라 함께 커진다 */
+.dm { --dm-e: 1.24rem; --dm-h: 0.875rem; }
+.dm-flow { display: flex; flex-wrap: wrap; column-gap: .85em; row-gap: .62em; margin: 0 0 12px; font-size: var(--dm-e); }
+.dm-u { display: flex; flex-wrap: wrap; min-width: 0; }
+.dm-c { display: flex; flex-direction: column; align-items: center; }
+.dm-c .dm-e {
+  font-family: "HANBatang", var(--serif), serif; font-weight: 400;
+  font-size: var(--dm-e); line-height: 1.25; letter-spacing: 0; color: var(--ink);
 }
-.dm-eum { font-size: 1.34rem; line-height: 1.95; color: var(--ink); }
-.dm-han { margin-top: 4px; font-size: 1.05rem; line-height: 1.8; color: var(--muted); }
-.dm[data-han="0"] .dm-han, .dm[data-han="0"] .dm-verse__han { display: none; }
-.dm-verse { margin: 0 0 14px; padding: 2px 0 2px 12px; border-left: 3px solid var(--accent); }
-.dm-verse__line { margin: 0; font-family: "HANBatang", var(--serif), serif; font-weight: 400; font-size: 1.34rem; line-height: 1.85; color: var(--accent-2); word-break: normal; overflow-wrap: break-word; letter-spacing: 0; }
-.dm-verse__han { margin-top: 2px; }
-.dm-verse__han .dm-verse__line { font-size: 1.05rem; line-height: 1.7; color: var(--muted); }
+.dm-c .dm-h {
+  margin-top: 3px; font-family: "HANBatang", var(--serif), serif; font-weight: 400;
+  font-size: var(--dm-h); line-height: 1.05; letter-spacing: 0; color: #48604F;
+}
+.dm-u[data-bad="1"] .dm-e { color: #A8462E; }                  /* 글자 수가 어긋난 구 — 주묵색 */
+.dm[data-mode="eum"] .dm-c .dm-h { display: none; }            /* 한글 음만 */
+.dm[data-mode="eum"] .dm-flow { row-gap: .5em; }
+.dm[data-mode="han"] .dm-c .dm-e { display: none; }            /* 한문만 */
+.dm[data-mode="han"] .dm-c .dm-h { margin-top: 0; font-size: var(--dm-e); line-height: 1.3; color: var(--ink); }
+.dm[data-mode="han"] .dm-flow { column-gap: .95em; row-gap: .5em; }
+/* 사구게 — 한 구 한 줄로 세우고 왼쪽 초록 괘선 · 연한 초록 바탕 */
+.dm-verse {
+  margin: 2px 0 14px; padding: 10px 10px 10px 14px;
+  border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0;
+  background: rgba(46, 106, 78, .07);
+  display: grid; gap: 6px; font-size: var(--dm-e);
+}
+.dm-vline { display: block; min-width: 0; }
 .dm-kor { margin: 2px 0 0; }
 .dm[data-kor="0"] .dm-kor { display: none; }
 .dm-kor__p { margin: 0 0 10px; font-family: var(--sans); font-size: 1rem; line-height: 1.8; color: #33463B; word-break: keep-all; overflow-wrap: break-word; }
 .dm-kor__p:last-child { margin-bottom: 0; }
-.dm-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 18px 0 0; }
-.dm-nav__btn { min-height: 48px; min-width: 0; padding: 8px 6px; font-weight: 700; }
 .dm-eyebrow { margin: 0 0 4px; font-size: .875rem; font-weight: 700; color: var(--accent-2); letter-spacing: .02em; }
-.dm-h { margin: 0 0 8px; font-family: var(--serif); font-size: 1.35rem; font-weight: 700; color: var(--ink); }
+.dm-hd { margin: 0 0 8px; font-family: var(--serif); font-size: 1.35rem; font-weight: 700; color: var(--ink); }
+.dm-hd--center { text-align: center; }
 .dm-rites { list-style: none; margin: 0; padding: 0; }
 .dm-rite { padding: 14px 0; border-top: 1px solid var(--line); }
 .dm-rite:first-child { border-top: 0; padding-top: 4px; }
 .dm-rite__nm { font-family: var(--serif); font-size: 1.1rem; font-weight: 700; line-height: 1.45; word-break: keep-all; }
 .dm-rite__mean { margin: 2px 0 10px; font-size: .95rem; color: var(--muted); line-height: 1.45; word-break: keep-all; }
 .dm-rite__txt { margin: 0; font-family: "HANBatang", var(--serif), serif; font-size: 1.3rem; line-height: 1.75; color: var(--ink); word-break: normal; overflow-wrap: break-word; }
-.dm-rite__lines { display: grid; gap: 8px; }
-.dm-line { display: flex; flex-direction: column; gap: 1px; }
-.dm-line__e { font-family: "HANBatang", var(--serif), serif; font-size: 1.3rem; line-height: 1.55; color: var(--ink); word-break: normal; overflow-wrap: break-word; }
-.dm-line__h { font-family: "HANBatang", var(--serif), serif; font-size: 1.02rem; line-height: 1.5; color: var(--muted); }
-.dm-line__k { font-size: .95rem; line-height: 1.6; color: var(--muted); word-break: keep-all; }
-.dm[data-han="0"] .dm-line__h { display: none; }
+.dm-rite__lines { display: grid; gap: 12px; }
+.dm-rline { display: grid; gap: 2px; }
+.dm-rline .dm-u { font-size: var(--dm-e); }
+.dm-rline__k { margin: 0; font-family: var(--sans); font-size: .92rem; line-height: 1.55; color: var(--muted); word-break: keep-all; }
 .dm-beads { display: flex; align-items: center; gap: 2px; margin-top: 8px; }
 .dm-bead { position: relative; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: manipulation; flex: 0 0 auto; }
 .dm-bead::before { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px 0 0 -11px; border: 2px solid var(--accent); border-radius: 50%; background: #fff; box-sizing: border-box; }
 .dm-bead[data-on="1"]::before { background: var(--accent); box-shadow: inset 0 0 0 3px #fff; }
 .dm-beads__lab { margin-left: 4px; font-size: .875rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
 .dm-beads__reset { margin-left: auto; min-height: 44px; padding: 4px 10px; border: 1.5px solid var(--line-strong); border-radius: 999px; background: #fff; color: var(--muted); font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; touch-action: manipulation; }
-.dm-hoe .dm-h { margin-bottom: 6px; }
-.dm-hoe { padding: 0; }
+.dm-hoe { padding: 0; text-align: center; }
+.dm-hoe .dm-hd { margin-bottom: 6px; }
 .dm-hoe__lead { margin: 0 0 6px; font-size: .95rem; color: var(--muted); line-height: 1.45; word-break: keep-all; }
-.dm-hoe__lines { display: grid; gap: 4px; margin: 0 0 8px; }
-.dm-hoe .dm-line__e { font-size: 1.28rem; line-height: 1.42; }
-.dm-hoe .dm-line__k { line-height: 1.45; }
+.dm-hoe__lines { display: grid; gap: 12px; margin: 10px 0 18px; }
+.dm-hline { display: grid; gap: 2px; }
+.dm-hline .dm-u { justify-content: center; }
+.dm-hline__k { margin: 0; font-family: var(--sans); font-size: .95rem; line-height: 1.45; color: var(--muted); word-break: keep-all; }
 .dm-donewrap { display: grid; gap: 4px; }
 .dm-donehint { margin: 0; font-size: .875rem; color: var(--muted); text-align: center; line-height: 1.5; word-break: keep-all; }
-.dm-gathas { display: grid; gap: 14px; }
+.dm-gathas { display: grid; gap: 16px; }
 .dm-gatha { padding: 0 0 14px; border-bottom: 1px solid var(--line); }
 .dm-gatha:last-child { border-bottom: 0; padding-bottom: 0; }
-.dm-gatha__bun { margin: 0 0 6px; font-size: .875rem; font-weight: 700; color: var(--accent-2); letter-spacing: .02em; }
-.dm-gline { margin: 0; font-family: "HANBatang", var(--serif), serif; font-weight: 400; word-break: normal; overflow-wrap: break-word; letter-spacing: 0; }
-.dm-gline--eum { font-size: 1.28rem; line-height: 1.75; color: var(--ink); }
-.dm-gline--han { margin-top: 3px; font-size: 1rem; line-height: 1.6; color: var(--muted); }
+.dm-gatha__bun { margin: 0 0 8px; font-size: .875rem; font-weight: 700; color: var(--accent-2); letter-spacing: .02em; }
+.dm-gline { display: flex; flex-wrap: wrap; column-gap: .85em; row-gap: .55em; margin: 0 0 8px; font-size: var(--dm-e); }
 .dm-gkor { margin: 8px 0 0; font-size: .95rem; line-height: 1.7; color: #33463B; word-break: keep-all; }
-.dm-learn .dm-h { margin-bottom: 4px; }
+.dm-learn .dm-hd { margin-bottom: 4px; }
 .dm-acc { border-bottom: 1px solid var(--line); }
 .dm-acc > summary { list-style: none; cursor: pointer; padding: 14px 0; display: flex; align-items: center; gap: 10px; font-size: 1.02rem; font-weight: 700; line-height: 1.45; word-break: keep-all; }
 .dm-acc > summary::-webkit-details-marker { display: none; }
