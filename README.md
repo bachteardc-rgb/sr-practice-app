@@ -3,9 +3,19 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=21
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=22
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v22 정리 (2026-12-31)
+
+- **대념처경 본문 교체 (붓다선원 『수행법요집』 D22)**: `독송 → 대념처경` 본문을 SuttaCentral MN 10(케마짜라 빅쿠 번)에서 **붓다선원 『수행법요집』 재판 2쇄(2019-06-18) 144~159쪽 대념처경(D22) 원문**으로 전면 교체했다(사용·배포 자유 허가 확인). `data/mn10.js`는 `tmp/buddhaforest_d22_structured.json`(책 144~159쪽 / PDF 152~167쪽 전수 추출·검증본)을 그대로 옮겨 만들었다.
+- **구성**: 서언 3문단 + 5장(`1. 몸의 관찰[身隨觀]` 1-1~1-6, `2. 느낌의 관찰[受隨觀]`, `3. 마음의 관찰[心隨觀]`, `4. 법의 관찰[法隨觀]` 4-1~4-5 + 4-5 아래 중첩 섹션 `4-5-1 ~ 4-5-4` 사성제 상세, `맺는 말`) + 끝 문단. 101문단 17,450자, 섹션 15개(중첩 4개 포함). 장 바로가기 버튼 5개는 `몸 · 느낌 · 마음 · 법 · 맺음`.
+- **문단 모양 그대로**: 원문의 들여쓰기 문단 78개(`.mn10-indent`, `text-indent: 1em`) · 문단 앞 사각 번호 1~22(`.mn10-num` 테두리 사각 배지, `[1]`~`[22]` 표기를 배지로 치환) · 끝 문단 `「대념처경」이 끝났다.` 우측 정렬(`.mn10-end`). v21까지의 문장별 강제 줄바꿈(`<br>` 정규식)을 없애 원문 PDF와 같은 문단 흐름으로 두었다. 원문 문구·따옴표는 임의로 고치지 않았다(4-2~4-3 구간 원문의 닫히지 않은 따옴표 1개도 그대로).
+- **글씨체·글자 크기**: `.mn10-line`을 앱 본문과 같은 산세리프(`--sans`) 1.08rem · 굵기 500 · 줄간격 1.85 · 자간 0으로 바꿨다. `rem` 단위라 `html[data-fs]`의 `보통(100%) · 크게(125%) · 아주 크게(150%)`를 그대로 따른다(17.28 → 21.6 → 25.92px). 숫자 배지·소제목도 함께 커진다.
+- **출처 표기**: 상·하단 출처 박스에 `붓다선원 『수행법요집』 (재판 2쇄, 2019-06-18, 144~159쪽) · 사용 및 배포 자유`, 링크 `원문 PDF 보기 (붓다선원 수행법요집)`(Google Drive 원문 PDF), 하단에는 주소까지 적는다. SuttaCentral·케마짜라 문구는 남기지 않았다.
+- **그대로 둔 것**: 독송 5단계 체크(`이 단계 읽음 완료`), `#mn10AllOpen`/`#mn10AllClose`, `data-mn10-jump`, 통계·달력·분석, DB·Supabase 구조는 건드리지 않았다.
+- **버전**: `?v=22` · 서비스 워커 캐시 `sr-practice-v23`. `data/mn10.js`도 `?v=22` 쿼리를 붙여 캐시를 갱신한다.
 
 ## v21 정리 (2026-12-31)
 
@@ -66,7 +76,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v22`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v23`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -198,6 +208,7 @@ python3 -m http.server 8123
 | `e2e_cloud_mock.py` | Supabase 모드를 가짜 `sr_api` 응답으로 점검 (실제 Supabase에는 아무것도 보내지 않음) |
 | `make_green_shots.py` | 연한 초록 톤 최종 스크린샷(`browser/sr-green-*.png`) 캡처 |
 | `live_check.py` | GitHub Pages 라이브 첫 화면·리소스 200·`status` RPC만 호출·`sr-green-live-setup.png` 캡처 (쓰기 요청 없음) |
+| `qa_mn10_v22.py` | v22 대념처경(붓다선원 D22) 로컬 QA 52항목 — 문구·번호 1~22·들여쓰기 78·끝 문단 우측 정렬·4-5-1~4-5-4 중첩·장 바로가기·펼치기/접기·글자 크기 3단·390/1280 넘침·콘솔 오류 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.

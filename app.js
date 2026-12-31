@@ -28,7 +28,7 @@
   const STAGES = TX.STAGES;
   const STAGE_KEYS = STAGES.map(function (s) { return s.key; });
   const CHANT_FAM = 'chuwon_fam:';
-  const MN_CHAPTER_SHORT = ['몸', '느낌', '마음', '법', '결론'];
+  const MN_CHAPTER_SHORT = ['몸', '느낌', '마음', '법', '맺음'];
 
   // ---------- 상태 ----------
   const state = {
@@ -1257,10 +1257,24 @@
   }
 
   function mnParaHtml(p) {
-    const formatted = esc(p.text)
-      .replace(/([.?？][”’]?\d*)\s+(?!(?:라고|하고|하는|라는|하며|이라))/g, '$1<br>')
-      .replace(/다\.(?=그러면)/g, '다.<br>');
-    return '<p class="chant-line mn10-line">' + (p.ref ? '<span class="mn10-ref">' + esc(p.ref) + '</span> ' : '') + formatted + '</p>';
+    // 원문 문단 그대로: 문장별 강제 줄바꿈 없음. 앞머리 사각 번호 [N]은 배지로, 들여쓰기·우측 정렬은 클래스로.
+    let text = p.text, num = '';
+    const m = /^\[(\d{1,2})\]\s*/.exec(text);
+    if (m) {
+      num = '<span class="mn10-num">' + m[1] + '</span>';
+      text = text.slice(m[0].length);
+    }
+    const cls = 'chant-line mn10-line' + (p.indent ? ' mn10-indent' : '') + (p.align === 'right' ? ' mn10-end' : '');
+    return '<p class="' + cls + '">' + num + esc(text) + '</p>';
+  }
+  function mnSecHtml(sec, sub) {
+    let h = '<details class="mn10-sec' + (sub ? ' mn10-sec--sub' : '') + '" open><summary>' + esc(sec.title) + '</summary><div class="mn10-sec__body">';
+    (sec.blocks || []).forEach(function (b) {
+      if (b.h) h += '<h4 class="mn10-sub">' + esc(b.h) + '</h4>';
+      else h += mnParaHtml(b);
+    });
+    (sec.children || []).forEach(function (ch) { h += mnSecHtml(ch, true); });
+    return h + '</div></details>';
   }
 
   function sanguiHtml() {
@@ -1275,27 +1289,21 @@
       }).join('') + '</ol>';
   }
   function mn10Html() {
-    let h = '<div class="chant-sourcebox"><p class="chant-source">출처: ' + esc(MN.source) + '<br><a href="' + MN.sourceUrl + '" target="_blank" rel="noopener">원문 보기 (SuttaCentral MN 10)</a></p>' +
+    let h = '<div class="chant-sourcebox"><p class="chant-source">출처: ' + esc(MN.source) + '<br><a href="' + esc(MN.sourceUrl) + '" target="_blank" rel="noopener">' + esc(MN.sourceLabel) + '</a></p>' +
       '<p class="chant-note">' + esc(MN.note) + '</p></div>';
     h += '<div class="mn10-nav" role="group" aria-label="대념처경 장 바로가기">' + MN.chapters.map(function (c, i) {
       return '<button type="button" class="mn10-nav__btn" data-mn10-jump="' + i + '">' + esc(MN_CHAPTER_SHORT[i] || c.title) + '</button>';
     }).join('') + '</div>';
     h += '<div class="btn-row mn10-tools"><button type="button" class="btn sm" id="mn10AllOpen">모두 펼치기</button><button type="button" class="btn sm" id="mn10AllClose">모두 접기</button></div>';
-    h += '<div class="mn10-preamble">' + MN.preamble.map(mnParaHtml).join('') + '</div>';
+    h += '<div class="mn10-preamble">' + (MN.preambleTitle ? '<h3 class="chant-chapter">' + esc(MN.preambleTitle) + '</h3>' : '') + MN.preamble.map(mnParaHtml).join('') + '</div>';
     MN.chapters.forEach(function (c, i) {
       h += '<section class="mn10-chapter" id="mn10-ch-' + i + '"><h3 class="chant-chapter">' + esc(c.title) + '</h3>';
       (c.intro || []).forEach(function (p) { h += mnParaHtml(p); });
-      (c.sections || []).forEach(function (sec) {
-        h += '<details class="mn10-sec" open><summary>' + esc(sec.title) + '</summary><div class="mn10-sec__body">';
-        sec.blocks.forEach(function (b) {
-          if (b.h) h += '<h4 class="mn10-sub">' + esc(b.h) + '</h4>';
-          else h += mnParaHtml(b);
-        });
-        h += '</div></details>';
-      });
+      (c.sections || []).forEach(function (sec) { h += mnSecHtml(sec, false); });
       h += '</section>';
     });
-    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-source">' + esc(MN.source) + '<br>' + esc(MN.sourceUrl.replace(/^https?:\/\//, '')) + '</p><p class="chant-note">' + esc(MN.note) + '</p></div>';
+    if (MN.end) h += mnParaHtml({ text: MN.end, align: 'right' });
+    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-source">' + esc(MN.source) + '<br><a href="' + esc(MN.sourceUrl) + '" target="_blank" rel="noopener">' + esc(MN.sourceLabel) + '</a><br>' + esc(MN.sourceUrl) + '</p><p class="chant-note">' + esc(MN.note) + '</p></div>';
     return h;
   }
 
