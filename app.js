@@ -1271,13 +1271,15 @@
     return '<p class="' + cls + '">' + num + esc(text) + '</p>';
   }
   function mnSecHtml(sec, sub) {
-    let h = '<details class="mn10-sec' + (sub ? ' mn10-sec--sub' : '') + '" open><summary>' + esc(sec.title) + '</summary><div class="mn10-sec__body">';
+    const tag = sub ? 'h5' : 'h4';
+    const cls = sub ? 'mn10-sec mn10-sec--sub' : 'mn10-sec';
+    let h = '<section class="' + cls + '"><' + tag + ' class="mn10-sec__title' + (sub ? ' mn10-sec__title--sub' : '') + '">' + esc(sec.title) + '</' + tag + '>';
     (sec.blocks || []).forEach(function (b) {
-      if (b.h) h += '<h4 class="mn10-sub">' + esc(b.h) + '</h4>';
+      if (b.h) h += '<h5 class="mn10-sub">' + esc(b.h) + '</h5>';
       else h += mnParaHtml(b);
     });
     (sec.children || []).forEach(function (ch) { h += mnSecHtml(ch, true); });
-    return h + '</div></details>';
+    return h + '</section>';
   }
 
   function sanguiHtml() {
@@ -1297,7 +1299,6 @@
     h += '<div class="mn10-nav" role="group" aria-label="대념처경 장 바로가기">' + MN.chapters.map(function (c, i) {
       return '<button type="button" class="mn10-nav__btn" data-mn10-jump="' + i + '">' + esc(MN_CHAPTER_SHORT[i] || c.title) + '</button>';
     }).join('') + '</div>';
-    h += '<div class="btn-row mn10-tools"><button type="button" class="btn sm" id="mn10AllOpen">모두 펼치기</button><button type="button" class="btn sm" id="mn10AllClose">모두 접기</button></div>';
     h += '<div class="mn10-preamble">' + (MN.preambleTitle ? '<h3 class="chant-chapter">' + esc(MN.preambleTitle) + '</h3>' : '') + MN.preamble.map(mnParaHtml).join('') + '</div>';
     MN.chapters.forEach(function (c, i) {
       h += '<section class="mn10-chapter" id="mn10-ch-' + i + '"><h3 class="chant-chapter">' + esc(c.title) + '</h3>';
@@ -1738,6 +1739,8 @@
   function renderChantContent() {
     renderChantTabs();
     if (state.chantStage !== 'chuwon') prayerEdit = null;
+    // 대념처경(v26)에서만 카드 여백을 줄여 본문 폭을 넓힌다. 삼귀의·오계·축원·발원·경전은 기존 여백 그대로.
+    $('chantContent').classList.toggle('chant-card--mn10', state.chantMode !== 'sutra' && state.chantStage === 'mn10');
     if (state.chantMode === 'sutra') { renderSutraContent(); return; }
     const day = state.chantDay, stage = state.chantStage;
     const st = STAGES.find(function (s) { return s.key === stage; }) || STAGES[0];
@@ -3597,18 +3600,7 @@
       if (jump) {
         const idx = jump.getAttribute('data-mn10-jump');
         const sec = $('mn10-ch-' + idx);
-        if (sec) {
-          Array.prototype.forEach.call(sec.querySelectorAll('details'), function (d) { d.open = true; });
-          sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        return;
-      }
-      if (e.target.closest('#mn10AllOpen')) {
-        Array.prototype.forEach.call(chantBox.querySelectorAll('details.mn10-sec'), function (d) { d.open = true; });
-        return;
-      }
-      if (e.target.closest('#mn10AllClose')) {
-        Array.prototype.forEach.call(chantBox.querySelectorAll('details.mn10-sec'), function (d) { d.open = false; });
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
       const tg = e.target.closest('[data-chant-toggle]');

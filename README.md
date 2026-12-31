@@ -3,9 +3,17 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=25
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=26
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v26 정리 (2026-12-31)
+
+- **접기/펼치기 제거 (평면 본문)**: `독송 → 대념처경`의 섹션을 `<details>/<summary>` 접기 상자에서 테두리·배경 없는 평면 `<section>` + 제목(`h4.mn10-sec__title`, 하위 `h5.mn10-sec__title--sub`)으로 바꿨다. `모두 펼치기`·`모두 접기` 버튼(`#mn10AllOpen`·`#mn10AllClose`·`.mn10-tools`)과 클릭 핸들러의 `details` 열기 코드를 지웠다. 장 바로가기 5개(`몸 · 느낌 · 마음 · 법 · 맺음`, `.mn10-nav`)는 그대로 둔다.
+- **중첩 상자·여백 최소화**: 문단마다 둘러싸던 3겹 테두리 상자(섹션 15개 + 하위 4개)를 없애고(`.mn10-sec`, `.mn10-sec--sub`: `border: 0; background: none; padding: 0; border-radius: 0`), 출처 상자(`.chant-sourcebox`)만 상·하단 1개씩 남겨 `padding: 8px 10px`로 줄였다. 대념처경일 때만 `#chantContent`에 `.chant-card--mn10`을 토글해 카드 여백을 `padding: 14px 10px`·좌우 테두리 0·좌우 `margin: -6px`·`border-radius: 10px`로 좁혔다. 390px 화면에서 `.mn10-line` 본문 폭이 약 260px → **350px(화면 폭의 89.7%)**로 넓어졌다. 삼귀의·오계·축원·발원·경전 화면은 기존 `.chant-card` 여백(16px) 그대로다.
+- **글씨체를 원본 PDF와 동일하게 — 함초롬바탕**: 원본 PDF(`수행법요집_붓다선원.pdf`, 책 144~159쪽)에 박힌 글꼴 `HFIOLM+HaansoftBatang`(함초롬바탕)에 맞춰 `@font-face`를 `HANBatang`으로 바꿨다. 한컴 공식 정책상 수정·재배포는 안 되므로 파일을 내려받거나 변형·서브셋하지 않고, 프로눈(projectnoonnu) 배포본을 jsDelivr CDN 원본 주소(`https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2104@1.0/HANBatang.woff`, 약 11.6MB, `access-control-allow-origin: *`, immutable 캐시)에서 그대로 불러온다. 글꼴 출처 표기: 함초롬바탕(HaansoftBatang, 한컴) — 원본 PDF의 글꼴을 그대로 보여 주려는 용도로만 쓰고 앱 저장소에는 넣지 않는다. 끊기거나 느릴 때를 대비해 `font-family: "HANBatang", var(--serif), serif`로 세리프 글꼴에 받아 낸다.
+- **그대로 둔 것**: `.mn10-line`의 `font-weight: 400` · `text-align: justify` · `word-break: normal` · `overflow-wrap: break-word` · `line-height: 1.85` · `letter-spacing: 0`, 첫 줄 들여쓰기(`.mn10-indent`), 사각 번호 배지(`.mn10-num`, `var(--sans)`), 끝 문단 우측 정렬(`.mn10-end`), `data/mn10.js` 문단 101개·번호 1~22·들여쓰기 78개, 4-5-1~4-5-4 중첩 섹션, 축원 v25 카드(생축·영가 2탭), `calc.js`·`store.js`·`config.js`·`supabase/`, DB. 대념처경의 한자 74자(身隨觀·受隨觀·心隨觀·法隨觀·四念處·五取蘊·處·四聖諦 등)는 모두 함초롬바탕 글리프로 토푸 없이 렌더링됨을 확인했다.
+- **버전**: `?v=26` · 서비스 워커 캐시 `sr-practice-v27`. `index.html`의 `manifest`·`style.css`·`data/mn10.js`·`calc.js`·`app.js` 쿼리를 `?v=26`으로 올리고 `sw.js` ASSETS와 맞췄다. `sw.js` ASSETS에서 `./fonts/Seokbo.ttf?v=23`을 빼고 더 이상 쓰지 않는 `fonts/Seokbo.ttf`(3.3MB)를 저장소에서 삭제했다.
 
 ## v25 정리 (2026-12-31)
 
@@ -236,6 +244,7 @@ python3 -m http.server 8123
 | `qa_mn10_v22.py` | v22 대념처경(붓다선원 D22) 로컬 QA 52항목 — 문구·번호 1~22·들여쓰기 78·끝 문단 우측 정렬·4-5-1~4-5-4 중첩·장 바로가기·펼치기/접기·글자 크기 3단·390/1280 넘침·콘솔 오류 |
 | `qa_mn10_v23.py` | v23 대념처경 석보체·양쪽맞춤 로컬 QA — `.mn10-line` Seokbo 로드·굵기 400·`text-align: justify`, 끝 문단 우측 정렬, `.mn10-num` 산세리프 유지, 100/150%·1280 넘침, 문단 101개 내용 일치, 장 바로가기·접기, 콘솔 오류 |
 | `qa_mn10_v24.py` | v24 대념처경 음절 줄바꿈 로컬 QA — `.mn10-line` `word-break: normal`·`overflow-wrap: break-word`·`text-align: justify`·Seokbo 400, 1번 문단 어절 간격 고름·오른쪽 끝 음절 줄바꿈, 100/150%·1280 넘침, 문단 101개 내용 일치, 콘솔 오류 |
+| `qa_mn10_v26.py` | v26 대념처경 평면화·함초롬바탕 로컬 QA 81항목 — `details` 0·`#mn10AllOpen/#mn10AllClose` 0, 평면 `section` 15개(하위 4), `HANBatang` loaded·`justify`·`normal`·`break-word`, 390px 본문 폭 350px(89.7%), 중첩 상자 0, 한자 74자 글리프 렌더링, 100/125/150%·1280 넘침 0, 축원 v25 회귀, CDN 차단 fallback, 콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.

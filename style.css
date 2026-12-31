@@ -5,10 +5,11 @@
    · 최소 글씨 14px(100%), 터치 버튼 44px 이상, 한 줄 버튼 그룹은 균등 너비
    ========================================================================== */
 
-/* 대념처경 본문 전용 — 대한불교조계종 석보체 '가는' TTF 원본을 그대로 씁니다(서브셋·변환 없음). */
+/* 대념처경 본문 전용(v26) — 원본 PDF(붓다선원 『수행법요집』)에 박힌 함초롬바탕(HaansoftBatang).
+   한컴 공식 배포 정책상 수정·재배포는 안 되므로 원본 웹폰트 주소를 그대로 불러온다(내려받기·변형·서브셋 없음). */
 @font-face {
-  font-family: "Seokbo";
-  src: url("fonts/Seokbo.ttf?v=23") format("truetype");
+  font-family: "HANBatang";
+  src: url("https://cdn.jsdelivr.net/gh/projectnoonnu/noonfonts_2104@1.0/HANBatang.woff") format("woff");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -701,7 +702,7 @@ html[data-fs="150"] .subtabs--5 .subtab { font-size: clamp(13px, 3.3vw, 15px); l
 .chant-p:last-child { margin-bottom: 0; }
 .mn10-line {
   margin: 0 0 14px;
-  font-family: "Seokbo", var(--serif);
+  font-family: "HANBatang", var(--serif), serif;
   font-size: 1.08rem;
   font-weight: 400;
   line-height: 1.85;
@@ -722,7 +723,7 @@ html[data-fs="150"] .subtabs--5 .subtab { font-size: clamp(13px, 3.3vw, 15px); l
   text-indent: 0; white-space: nowrap;
 }
 .mn10-line.mn10-end { text-align: right; margin-top: 18px; }
-.chant-sourcebox { background: #F7FAF7; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; }
+.chant-sourcebox { background: #F7FAF7; border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; margin: 0 0 12px; }
 .chant-sourcebox--foot { margin-top: 14px; margin-bottom: 0; }
 .chant-source { font-size: .875rem; color: var(--muted); margin: 0; line-height: 1.5; word-break: keep-all; }
 .chant-source a { color: var(--accent); }
@@ -748,6 +749,13 @@ html[data-fs="150"] .btn.is-done { font-size: .9rem; }
 .ogye-vow { font-weight: 700; color: var(--accent-2); }
 
 /* 대념처경 */
+/* v26 대념처경: 접기/펼치기 없이 평면 문단 · 바깥 상자 여백을 줄여 본문 폭을 넓힌다(390px 화면에서 본문 약 350px). */
+.chant-card.chant-card--mn10 {
+  padding: 14px 10px;
+  margin-left: -6px; margin-right: -6px;
+  border-left: 0; border-right: 0; border-radius: 10px;
+}
+html[data-fs="150"] .card.chant-card--mn10 { padding: 14px 10px; }
 .mn10-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 8px; }
 .mn10-nav__btn {
   min-height: 46px; min-width: 0; padding: 4px 2px;
@@ -755,23 +763,16 @@ html[data-fs="150"] .btn.is-done { font-size: .9rem; }
   font: inherit; font-size: .95rem; font-weight: 700; cursor: pointer; touch-action: manipulation;
 }
 .mn10-nav__btn:active { background: var(--accent-soft); }
-.mn10-tools { margin: 0 0 12px; }
 .mn10-preamble { margin-bottom: 8px; }
 .mn10-chapter { scroll-margin-top: 64px; margin-top: 14px; }
-.chant-chapter { font-family: var(--serif); font-size: 1.3rem; font-weight: 700; margin: 0 0 10px; padding: 6px 0; border-bottom: 2px solid var(--accent-soft); color: var(--accent-2); }
-.mn10-sec { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 10px; background: #FBFDFB; overflow: hidden; }
-.mn10-sec > summary {
-  min-height: 48px; display: flex; align-items: center; gap: 8px;
-  padding: 8px 12px; font-size: 1.02rem; font-weight: 700; cursor: pointer;
-  background: #F4F9F5; list-style: none;
+.chant-chapter { font-family: "HANBatang", var(--serif), serif; font-size: 1.3rem; font-weight: 700; margin: 0 0 10px; padding: 6px 0; border-bottom: 2px solid var(--accent-soft); color: var(--accent-2); }
+.mn10-sec, .mn10-sec--sub { border: 0; background: none; border-radius: 0; padding: 0; margin: 16px 0 0; }
+.mn10-sec--sub { margin: 14px 0 0; }
+.mn10-sec__title {
+  font-family: "HANBatang", var(--serif), serif; font-size: 1.08rem; font-weight: 700;
+  margin: 18px 0 8px; padding: 0; color: var(--accent-2); background: none; line-height: 1.5;
 }
-.mn10-sec > summary::-webkit-details-marker { display: none; }
-.mn10-sec > summary::before { content: '▸'; flex: 0 0 auto; color: var(--accent); font-size: .95rem; }
-.mn10-sec[open] > summary::before { content: '▾'; }
-.mn10-sec__body { padding: 10px 12px 4px; }
-.mn10-sec--sub { margin: 10px 0 4px; background: #fff; border-color: var(--line-strong); }
-.mn10-sec--sub > summary { padding: 8px 10px; font-size: .96rem; background: #EEF5F0; }
-.mn10-sec--sub > .mn10-sec__body { padding: 8px 10px 2px; }
+.mn10-sec__title--sub { font-size: 1.02rem; font-weight: 700; margin: 14px 0 6px; padding: 0; color: var(--ink); }
 .mn10-sub { margin: 8px 0 6px; font-size: .95rem; font-weight: 700; color: var(--accent-2); }
 /* (이전 MN 10 전용 배지 .mn10-ref는 v22 붓다선원 D22 본문의 사각 번호 .mn10-num으로 바뀜) */
 
