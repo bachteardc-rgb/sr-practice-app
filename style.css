@@ -706,7 +706,8 @@ html[data-fs="150"] .subtabs--5 .subtab { font-size: clamp(13px, 3.3vw, 15px); l
   font-weight: 400;
   line-height: 1.85;
   letter-spacing: 0;
-  word-break: keep-all;
+  word-break: normal;
+  overflow-wrap: break-word;
   text-align: justify;
 }
 .mn10-line:last-child { margin-bottom: 0; }

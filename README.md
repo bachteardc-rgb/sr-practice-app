@@ -3,9 +3,15 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=23
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=24
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v24 정리 (2026-12-31)
+
+- **대념처경 줄바꿈 원본대로**: `.mn10-line`의 `word-break: keep-all`을 `word-break: normal` + `overflow-wrap: break-word`로 바꿨다. v23에서 양쪽맞춤(`text-align: justify`)과 함께 남아 있던 `keep-all` 때문에 긴 어절이 통째로 다음 줄로 밀리고 앞줄 단어 사이가 크게 벌어졌다(실기기 캡처 확인). 이제 원문 PDF처럼 오른쪽 끝에서 음절 단위로 줄이 바뀌고 양쪽이 고르게 맞는다.
+- **그대로 둔 것**: `font-family: "Seokbo", var(--serif)`·`font-weight: 400`·`text-align: justify`·`line-height: 1.85`·`letter-spacing: 0`·`.mn10-indent`·`.mn10-num`(산세리프)·`.mn10-line.mn10-end`(우측 정렬). `fonts/Seokbo.ttf`는 바뀌지 않아 `@font-face`의 `?v=23` 그대로(폰트 재다운로드 없음). `data/mn10.js`·`app.js`·`calc.js`·`store.js`·`config.js` 내용과 대념처경 외 화면도 그대로다.
+- **버전**: `?v=24` · 서비스 워커 캐시 `sr-practice-v25`. `index.html`의 `manifest`·`style.css`·`data/mn10.js`·`calc.js`·`app.js` 쿼리를 `?v=24`로 올리고 `sw.js` ASSETS와 맞췄다(폰트만 `?v=23`).
 
 ## v23 정리 (2026-12-31)
 
@@ -83,7 +89,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v24`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v25`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -217,6 +223,7 @@ python3 -m http.server 8123
 | `live_check.py` | GitHub Pages 라이브 첫 화면·리소스 200·`status` RPC만 호출·`sr-green-live-setup.png` 캡처 (쓰기 요청 없음) |
 | `qa_mn10_v22.py` | v22 대념처경(붓다선원 D22) 로컬 QA 52항목 — 문구·번호 1~22·들여쓰기 78·끝 문단 우측 정렬·4-5-1~4-5-4 중첩·장 바로가기·펼치기/접기·글자 크기 3단·390/1280 넘침·콘솔 오류 |
 | `qa_mn10_v23.py` | v23 대념처경 석보체·양쪽맞춤 로컬 QA — `.mn10-line` Seokbo 로드·굵기 400·`text-align: justify`, 끝 문단 우측 정렬, `.mn10-num` 산세리프 유지, 100/150%·1280 넘침, 문단 101개 내용 일치, 장 바로가기·접기, 콘솔 오류 |
+| `qa_mn10_v24.py` | v24 대념처경 음절 줄바꿈 로컬 QA — `.mn10-line` `word-break: normal`·`overflow-wrap: break-word`·`text-align: justify`·Seokbo 400, 1번 문단 어절 간격 고름·오른쪽 끝 음절 줄바꿈, 100/150%·1280 넘침, 문단 101개 내용 일치, 콘솔 오류 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.

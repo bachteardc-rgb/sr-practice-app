@@ -1,10 +1,10 @@
 // 수행일지 — 최소 서비스 워커 (네트워크 우선, 실패할 때만 캐시)
 // 파일이 바뀌면 마지막 버전 숫자만 올리면 됩니다.
-const CACHE = 'sr-practice-v24';
+const CACHE = 'sr-practice-v25';
 const ASSETS = [
-  './', './index.html', './style.css?v=23', './config.js', './calc.js?v=23', './store.js', './app.js?v=23',
-  './data/lunar.js', './data/texts.js?v=12', './data/mn10.js?v=23', './data/sutras.js?v=16', './data/chants.js?v=16',
-  './manifest.webmanifest?v=23', './fonts/Seokbo.ttf?v=23', './favicon.ico',
+  './', './index.html', './style.css?v=24', './config.js', './calc.js?v=24', './store.js', './app.js?v=24',
+  './data/lunar.js', './data/texts.js?v=12', './data/mn10.js?v=24', './data/sutras.js?v=16', './data/chants.js?v=16',
+  './manifest.webmanifest?v=24', './fonts/Seokbo.ttf?v=23', './favicon.ico',
   './icons/favicon-32.png', './icons/favicon-64.png', './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'
 ];
 
