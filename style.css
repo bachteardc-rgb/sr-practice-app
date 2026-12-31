@@ -1127,6 +1127,50 @@ html[data-fs="125"] .pce-row input.pce-in, html[data-fs="150"] .pce-row input.pc
 .sutra-chapnav + .sutra-license { margin-top: 12px; }
 html[data-fs="150"] .sutra-toc__grid { grid-template-columns: 1fr; }
 
+/* 천수경 · 한글 천수경 (v34) — 조계사 『우리절 조계사 불공의례』 짝수쪽(한자병기 독음) · 홀수쪽(종단 표준의례 한글) */
+.chant-card.chant-card--cs {
+  padding: 14px 10px;
+  margin-left: -6px; margin-right: -6px;
+  border-left: 0; border-right: 0; border-radius: 10px;
+}
+html[data-fs="150"] .card.chant-card--cs { padding: 14px 10px; }
+/* 한자병기 독음 — 금강경의 .dm-u/.dm-c(한글 음 위 · 한자 아래)를 그대로 쓴다. 100%에서 음 19.2px · 한자 14px */
+.cs-page { --dm-e: 1.2rem; --dm-h: 0.875rem; }
+.cs-modes { gap: 6px; margin: 0 0 12px; }
+.cs-modes .seg-btn { min-height: 46px; padding: 6px 2px; font-size: .95rem; font-weight: 700; letter-spacing: -.02em; }
+html[data-fs="150"] .cs-modes .seg-btn { font-size: .86rem; padding-left: 2px; padding-right: 2px; letter-spacing: -.04em; }
+.cs-sec:first-of-type { margin-top: 4px; }
+.cs-hd-hanja { font-family: "HANBatang", var(--serif), serif; font-size: .92rem; font-weight: 600; color: var(--accent-2); letter-spacing: .02em; }
+.cs-hd-sub { font-family: "HANBatang", var(--serif), serif; font-size: .92rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+.cs-skip {
+  display: inline-block; margin-left: 4px; padding: 1px 7px; border: 1px solid #CFDAD2; border-radius: 8px;
+  background: #EDF1EE; color: #54655A; font-family: var(--sans); font-size: .875rem; font-weight: 700;
+  line-height: 1.45; letter-spacing: 0; white-space: nowrap; vertical-align: middle;
+}
+.cs-body { display: grid; gap: 13px; }
+/* 한 줄 = 절(句) 묶음들. 7언 두 구는 100%에서 한 줄에 나란히, 폭이 모자라면(150%) 구 단위로 깔끔히 넘어간다. */
+.cs-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 1em; row-gap: .45em; font-size: var(--dm-e); }
+.cs-line--verse { column-gap: 1.1em; }
+.cs-clause { display: inline-flex; min-width: 0; max-width: 100%; }
+.cs-line .dm-u { flex-wrap: nowrap; }
+.cs-koonly {
+  margin: 0; font-family: "HANBatang", var(--serif), serif; font-size: var(--dm-e); font-weight: 400;
+  line-height: 1.65; letter-spacing: 0; color: var(--ink); word-break: keep-all; overflow-wrap: break-word;
+}
+.cs-rep {
+  display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 8px; font-family: var(--sans);
+  font-size: .875rem; font-weight: 700; line-height: 1.5; color: var(--accent-2); background: var(--accent-soft);
+  white-space: nowrap; vertical-align: middle;
+}
+.dm[data-mode="han"] .cs-koonly { display: none; }   /* 한문 원문 — 한문이 없는 진언 줄은 빠진다 */
+.cs-zhhint { margin: 0 0 12px; font-size: .9rem; color: var(--muted); line-height: 1.5; word-break: keep-all; }
+/* 한글 천수경 — 종단 표준의례 한글 독송 */
+.cs-ko-hd { word-break: keep-all; }
+.cs-koline {
+  margin: 0; font-family: "HANBatang", var(--serif), serif; font-size: 1.2rem; font-weight: 400;
+  line-height: 1.8; letter-spacing: 0; color: var(--ink); word-break: keep-all; overflow-wrap: break-word;
+}
+
 /* ---------- 달력 ---------- */
 .cal-legend { font-size: .875rem; color: var(--muted); line-height: 1.6; margin: 0 2px 10px; }
 .cal-legend p { margin: 0 0 4px; }

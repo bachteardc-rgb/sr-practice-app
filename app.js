@@ -52,8 +52,9 @@
     chantDay: C.todayStr(),
     chantPrayerTab: 'alive',   // 축원 카드 탭 — 'alive'(생축) | 'memorial'(영가)
     chantMode: 'daily',       // 'daily'(일일 독송) | 'sutra'(경전·다라니)
-    sutraId: null,            // null(6종 목록) | 'diamond' | 'cheonsu' | 'sinmyo' | 'yakchang' | 'beopseong' | 'yeongga'
-    sutraScript: 'ko',        // 'ko' | 'both' | 'zh' — 천수경·신묘·약찬게·법성게
+    sutraId: null,            // null(7종 목록) | 'diamond' | 'cheonsu' | 'cheonsu_ko' | 'sinmyo' | 'yakchang' | 'beopseong' | 'yeongga'
+    sutraScript: 'ko',        // 'ko' | 'both' | 'zh' — 신묘·약찬게·법성게
+    csScript: 'both',         // 천수경(v34) 표기 방식 — 'both'(한자 병기, 기본) | 'ko' | 'zh'
     dmTab: 'recite',          // 금강경 안쪽 탭 — 'recite'(독송) | 'gathas'(게송) | 'learn'(안내)
     dmToc: false,             // 1~32분 목차 펼침
     dmCh: 1,                  // 금강경 지금 보고 있는 분(1~32) — 스크롤 위치로 갱신
@@ -1269,16 +1270,17 @@
   // ---------- 경전·다라니 ----------
   const SUTRA_MENU = [
     { id: 'diamond', sub: '조계종 표준 · 송경의식·1~32분·회향' },
-    { id: 'cheonsu', sub: '정구업진언 ~ 귀명례삼보' },
+    { id: 'cheonsu', sub: '조계사 불공의례 · 한자병기 독음' },
+    { id: 'cheonsu_ko', sub: '조계사 불공의례 · 한글 독송' },
     { id: 'sinmyo', sub: '천수경의 중심 다라니' },
     { id: 'yakchang', sub: '7언 54게송' },
     { id: 'beopseong', sub: '7언 30구 210자' },
     { id: 'yeongga', sub: '4자 4자 독송 · 본문 168줄' }
   ];
   const SUTRA_SCRIPTS = [['ko', '한글 독음'], ['both', '한자 함께'], ['zh', '한자 원문']];
-  const SUTRA_LINKS = [
-    { name: '조계종 표준 금강경 (참고)', url: 'https://m.blog.naver.com/simil_lim/223215025178' }
-  ];
+  const CS_SCRIPTS = [['both', '한자 병기'], ['ko', '한글 독음'], ['zh', '한문 원문']];
+  // v34: 중복이던 '조계종 표준 금강경 (참고)' 바로가기를 지웠다. 비어 있으면 외부 참고 링크 상자 자체를 그리지 않는다.
+  const SUTRA_LINKS = [];
 
   function sutraMenuHtml() {
     let h = '<div class="chant-stage-head"><h2>경전·다라니</h2></div>';
@@ -1293,13 +1295,15 @@
         '<span class="sutra-tile__s">' + esc(s.sub) + '</span></button>';
     });
     h += '</div>';
-    h += '<div class="sutra-links">' +
-      '<h3 class="sutra-links__title">외부 참고 링크</h3>' +
-      '<p class="hint">참고용 외부 원문 페이지로 연결됩니다.</p>' +
-      SUTRA_LINKS.map(function (lk) {
-        return '<a class="sutra-link" href="' + lk.url + '" target="_blank" rel="noopener"><span>' + esc(lk.name) + '</span><span aria-hidden="true">↗</span></a>';
-      }).join('') +
-      '</div>';
+    if (SUTRA_LINKS.length) {
+      h += '<div class="sutra-links">' +
+        '<h3 class="sutra-links__title">외부 참고 링크</h3>' +
+        '<p class="hint">참고용 외부 원문 페이지로 연결됩니다.</p>' +
+        SUTRA_LINKS.map(function (lk) {
+          return '<a class="sutra-link" href="' + lk.url + '" target="_blank" rel="noopener"><span>' + esc(lk.name) + '</span><span aria-hidden="true">↗</span></a>';
+        }).join('') +
+        '</div>';
+    }
     return h;
   }
 
@@ -1717,26 +1721,78 @@
     const S = CH.sinmyo;
     if (!S) return '';
     let h = '<div class="sutra-body">' + S.lines.map(function (l) { return '<p class="sutra-line sutra-line--ko">' + esc(l) + '</p>'; }).join('') + '</div>';
-    h += '<div class="sutra-body sutra-body--closing"><p class="sutra-line sutra-line--ko">' + esc(S.closing) + ' <span class="sutra-rep">' + (S.closingRepeat || 3) + '번</span></p></div>';
+    if (S.closing) {
+      h += '<div class="sutra-body sutra-body--closing"><p class="sutra-line sutra-line--ko">' + esc(S.closing) + ' <span class="sutra-rep">' + (S.closingRepeat || 3) + '번</span></p></div>';
+    }
+    return h;
+  }
+  // ---------- 천수경 · 한글 천수경 (v34) — 조계사 『우리절 조계사 불공의례』 36~69쪽 ----------
+  // 천수경: 짝수쪽(36~68쪽) 한자병기 독음 — 한글 음(위)·한자(아래) 1:1 병기(금강경 .dm-u/.dm-c 재사용), 3모드(한자 병기·한글 독음·한문 원문).
+  // 한글 천수경: 홀수쪽(37~69쪽) 종단 표준의례 한글 독송 — 괄호 부제·-독송은 하지 않음. 배지.
+  function csScriptHtml() {
+    return '<div class="seg3 cs-modes" role="group" aria-label="천수경 보기 방식">' + CS_SCRIPTS.map(function (x) {
+      return '<button type="button" class="seg-btn" data-cs-script="' + x[0] + '" aria-pressed="' + (state.csScript === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function csClauses(ko, zh) {
+    // 조판의 절(句) — 공백으로 나눈 토큰 수와 글자 수가 서로 맞으면 절마다 음·한자를 1:1로 병기한다(두 구가 폭에 맞게 나뉜다)
+    const ks = String(ko).split(' '), zs = String(zh).split(' ');
+    if (ks.length > 1 && ks.length === zs.length && ks.every(function (k, i) { return Array.from(k).length === Array.from(zs[i]).length; })) {
+      return ks.map(function (k, i) { return '<span class="cs-clause">' + dmUnit(zs[i], k) + '</span>'; });
+    }
+    return ['<span class="cs-clause">' + dmUnit(String(zh).replace(/\s+/g, ''), String(ko).replace(/\s+/g, '')) + '</span>'];
+  }
+  function csLineHtml(ln) {
+    const ko = ln[0] || '', zh = ln[1] || '', rep = ln[2] || 0;
+    if (!zh) return '<p class="cs-koonly">' + esc(ko) + (rep ? ' <span class="cs-rep">(' + rep + '편)</span>' : '') + '</p>';
+    const ks = ko.split(' '), zs = zh.split(' ');
+    const verse = ks.length === 2 && zs.length === 2 && ks.concat(zs).every(function (t) { return Array.from(t).length === 7; });
+    return '<div class="cs-line' + (verse ? ' cs-line--verse' : '') + '">' + csClauses(ko, zh).join('') + (rep ? '<span class="cs-rep">(' + rep + '편)</span>' : '') + '</div>';
+  }
+  function csSourceHtml(Cc) {
+    let h = '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-source">' + esc(Cc.note) + '</p>';
+    if (Cc.sourceUrl) h += '<p class="chant-source"><a href="' + esc(Cc.sourceUrl) + '" target="_blank" rel="noopener">' + esc(Cc.sourceLabel || Cc.sourceUrl) + '</a><br>' + esc(Cc.sourceUrl) + '</p>';
+    if (Cc.desc) h += '<p class="chant-note">' + esc(Cc.desc) + '</p>';
+    h += '</div>';
     return h;
   }
   function cheonsuHtml() {
     const Cc = CH.cheonsu;
-    if (!Cc) return '<p class="hint">천수경 자료를 불러오지 못했습니다.</p>';
+    if (!Cc || !Cc.sections) return sutraBackHtml() + '<p class="hint">천수경 자료를 불러오지 못했습니다.</p>';
+    const mode = state.csScript === 'ko' ? 'eum' : (state.csScript === 'zh' ? 'han' : 'both');
     let h = sutraBackHtml();
     h += '<div class="chant-stage-head"><h2>' + esc(Cc.title) + ' <span class="sutra-hanja-title">' + esc(Cc.hanjaTitle) + '</span></h2></div>';
     h += '<p class="chant-intro">' + esc(Cc.tagline) + '</p>';
-    h += sutraScriptHtml();
+    h += csScriptHtml();
+    h += '<div class="dm cs-page" data-mode="' + mode + '">';
+    if (mode === 'han') h += '<p class="cs-zhhint">한문(漢文)이 있는 구절만 보여 줍니다. 한문이 없는 진언 줄은 빠집니다.</p>';
     Cc.sections.forEach(function (sec) {
-      if (sec.ref === 'sinmyo') {
-        h += '<section class="sutra-sec"><h3 class="chant-chapter">신묘장구대다라니 <span class="sutra-ch-hanja">神妙章句大陀羅尼</span></h3>' + sinmyoLinesHtml() + '</section>';
-        return;
-      }
-      h += '<section class="sutra-sec"><h3 class="chant-chapter">' + esc(sec.title) +
-        (sec.hanja ? ' <span class="sutra-ch-hanja">' + esc(sec.hanja) + '</span>' : '') + '</h3>' +
-        '<div class="sutra-body">' + sutraLinesHtml(sec.lines) + '</div></section>';
+      h += '<section class="sutra-sec cs-sec">';
+      if (sec.title) h += '<h3 class="chant-chapter">' + esc(sec.title) + (sec.hanja ? ' <span class="cs-hd-hanja">(' + esc(sec.hanja) + ')</span>' : '') + '</h3>';
+      h += '<div class="cs-body">' + sec.lines.map(csLineHtml).join('') + '</div></section>';
     });
-    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-note">' + esc(Cc.note) + '</p></div>';
+    h += '</div>';
+    h += csSourceHtml(Cc);
+    return h;
+  }
+  function cheonsuKoHtml() {
+    const Ck = CH.cheonsu_ko;
+    if (!Ck || !Ck.sections) return sutraBackHtml() + '<p class="hint">한글 천수경 자료를 불러오지 못했습니다.</p>';
+    let h = sutraBackHtml();
+    h += '<div class="chant-stage-head"><h2>' + esc(Ck.title) + ' <span class="sutra-hanja-title">' + esc(Ck.hanjaTitle) + '</span></h2></div>';
+    h += '<p class="chant-intro">' + esc(Ck.tagline) + '</p>';
+    h += '<div class="cs-ko">';
+    Ck.sections.forEach(function (sec) {
+      h += '<section class="sutra-sec cs-sec">';
+      if (sec.title) {
+        h += '<h3 class="chant-chapter cs-ko-hd">' + esc(sec.title) +
+          (sec.sub ? ' <span class="cs-hd-sub">(' + esc(sec.sub) + ')</span>' : '') +
+          (sec.skip ? ' <span class="cs-skip">-독송은 하지 않음.</span>' : '') + '</h3>';
+      }
+      h += '<div class="cs-body">' + sec.lines.map(function (l) { return '<p class="cs-koline">' + esc(l) + '</p>'; }).join('') + '</div></section>';
+    });
+    h += '</div>';
+    h += csSourceHtml(Ck);
     return h;
   }
   function sinmyoHtml() {
@@ -1746,7 +1802,7 @@
     h += '<div class="chant-stage-head"><h2>' + esc(S.title) + ' <span class="sutra-hanja-title">' + esc(S.hanjaTitle) + '</span></h2></div>';
     h += '<p class="chant-intro">' + esc(S.tagline) + '</p>';
     h += sinmyoLinesHtml();
-    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-note">' + esc(S.note) + '</p></div>';
+    h += csSourceHtml(S);
     return h;
   }
   function verseSutraHtml(id) {
@@ -1783,6 +1839,7 @@
     let h;
     if (state.sutraId === 'diamond') h = diamondHtml();
     else if (state.sutraId === 'cheonsu') h = cheonsuHtml();
+    else if (state.sutraId === 'cheonsu_ko') h = cheonsuKoHtml();
     else if (state.sutraId === 'sinmyo') h = sinmyoHtml();
     else if (state.sutraId === 'yakchang' || state.sutraId === 'beopseong') h = verseSutraHtml(state.sutraId);
     else if (state.sutraId === 'yeongga') h = yeonggaHtml();
@@ -1794,6 +1851,7 @@
     if (state.sutraId === 'diamond' && id !== 'diamond') { dmClockStop(); dmAwakeRelease(); dmWatchStop(); }
     state.sutraId = id;
     state.sutraScript = 'ko';
+    if (id === 'cheonsu' || id === 'cheonsu_ko') state.csScript = 'both';
     if (id === 'diamond') {
       dmPrefsLoad();
       state.dmTab = 'recite';
@@ -2477,6 +2535,8 @@
     // 금강경(v30)에서도 카드 여백을 좁혀 본문 폭을 넓힌다. 다른 경전·일일 독송은 기존 여백 그대로.
     const onDiamond = state.chantMode === 'sutra' && state.sutraId === 'diamond';
     $('chantContent').classList.toggle('chant-card--diamond', onDiamond);
+    // 천수경·한글 천수경(v34) — 금강경처럼 카드 여백을 좁혀 본문 폭을 넓힌다(390px에서 7언 두 구·한자 병기 1:1).
+    $('chantContent').classList.toggle('chant-card--cs', state.chantMode === 'sutra' && (state.sutraId === 'cheonsu' || state.sutraId === 'cheonsu_ko'));
     if (!onDiamond && (state.dmAwake || dmClockRun || dmWantAwake)) { dmAwakeRelease(); dmClockStop(); }
     if (!onDiamond) dmWatchStop();
     if (state.chantMode === 'sutra') { renderSutraContent(); return; }
@@ -4372,6 +4432,12 @@
         state.sutraId = null;
         renderChantContent();
         window.scrollTo(0, 0);
+        return;
+      }
+      const csc = e.target.closest('[data-cs-script]');
+      if (csc) {
+        state.csScript = csc.getAttribute('data-cs-script');
+        renderChantContent();
         return;
       }
       const ssc = e.target.closest('[data-sutra-script]');
