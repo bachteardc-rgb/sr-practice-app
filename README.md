@@ -3,9 +3,15 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=28
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=29
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v29 정리 (2026-12-31)
+
+- **각 페이지 `오늘 화면으로` 버튼**: 오늘을 뺀 모든 화면(독송 전체 — 삼귀의·오계·대념처경·축원·발원·경전·다라니 목록·영가전에, 달력, 일지 기록·분석, 관리) 꼬리말 맨 아래 `화엄세계 — 복지계 DX·AX 경험 공유` 링크 바로 위에 `오늘 화면으로` 버튼(`#backTodayWrap`·`#backTodayBtn`, 높이 46px+·알약형·흰 바탕+연초록 테두리+딥그린 글씨·최대 240px)을 둔다. `switchView`가 `today`일 때만 숨기고(부팅 포함) 누르면 `오늘` 탭으로 전환하며 맨 위로 올라간다. 그 밖의 화면·기능은 v28 그대로다.
+- **버전**: `?v=29` · 서비스 워커 캐시 `sr-practice-v30`. `index.html`의 `manifest`·`style.css`·`data/mn10.js`·`data/sutras.js`·`calc.js`·`app.js`와 `sw.js` ASSETS를 `?v=29`로 올렸다.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_back_today_v29.py` 128항목 통과(오늘 숨김, 16개 화면 버튼 표시·문구·높이 46px+·링크 바로 위 간격 14px·가운데·한 줄, 클릭 복귀 `aria-current=page`·scrollY 0·숨김, 390×844 100/125/150%·1280×800 넘침 0, 영가전에 168줄·HANBatang·좌우 대칭, 대념처경 v26·축원 v27 회귀, 콘솔 오류 0). 스크린샷: `browser/sr_v29_back_today_ygj.png` · `sr_v29_back_today_chuwon.png`.
 
 ## v28 정리 (2026-12-31)
 
@@ -129,7 +135,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v28`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v30`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -268,6 +274,8 @@ python3 -m http.server 8123
 | `qa_mn10_v26.py` | v26 대념처경 평면화·함초롬바탕 로컬 QA 81항목 — `details` 0·`#mn10AllOpen/#mn10AllClose` 0, 평면 `section` 15개(하위 4), `HANBatang` loaded·`justify`·`normal`·`break-word`, 390px 본문 폭 350px(89.7%), 중첩 상자 0, 한자 74자 글리프 렌더링, 100/125/150%·1280 넘침 0, 축원 v25 회귀, CDN 차단 fallback, 콘솔 오류 0 |
 | `qa_yeongga_v28.py` | v28 영가전에 로컬 QA 61항목 — 경전·다라니 6종 메뉴, 영가전에 진입 `chant-card--ygj`, 11연 168줄 JSON·DOM 완전 일치(첫 줄·둘째 줄·3자 예외 2줄·끝 줄, 진언 0건), 출처 1줄, `HANBatang` loaded·400·33.93px·줄간격 1.56, 168줄 한 줄(줄바꿈 0·높이 동일)·좌우 대칭 오차 0px, 100/125/150%·1280 넘침 0, 경전 5종·대념처경 v26·축원 v27 회귀, CDN 차단 fallback, 콘솔 오류 0 |
 | `live_check_v28_ygj.py` | v28 라이브 QA — `?v=28` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v29`·영가전에 168줄·`HANBatang`·넘침 0·콘솔 오류 0 |
+| `qa_back_today_v29.py` | v29 `오늘 화면으로` 로컬 QA 128항목 — 오늘 숨김, 16개 화면(독송 전체·영가전에·달력·일지 기록/분석·관리) 버튼 표시·위치·클릭 복귀, 100/125/150%·1280 넘침 0, 영가전에 168줄·대념처경 v26·축원 v27 회귀, 콘솔 오류 0 |
+| `live_check_v29.py` | v29 라이브 QA — `?v=29` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v30`·오늘 숨김/독송·영가전에·달력·일지·관리 표시·클릭 복귀·콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.

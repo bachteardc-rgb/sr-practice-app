@@ -2726,6 +2726,7 @@
     if (view === 'calendar') renderCalendar();
     if (view === 'journal') renderJournalSub();
     if (view === 'manage') renderManage();
+    $('backTodayWrap').hidden = (view === 'today');
     if (!opts || !opts.noScroll) window.scrollTo(0, 0);
     $('bottomNav').classList.remove('is-hidden');
     lastY = window.scrollY || 0;
@@ -3739,6 +3740,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('.nav-btn'), function (b) {
       b.addEventListener('click', function () { switchView(b.getAttribute('data-view')); });
     });
+    $('backTodayBtn').addEventListener('click', function () { switchView('today'); window.scrollTo(0, 0); });
     window.addEventListener('scroll', onScroll, { passive: true });
 
     // ----- 오늘 -----

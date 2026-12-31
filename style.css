@@ -529,6 +529,15 @@ html[data-fs="150"] .seg-btn { font-size: .86rem; padding-left: 2px; padding-rig
 .site-foot { text-align: center; padding: 18px 0 8px; font-size: .9rem; }
 .site-foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .site-foot a:hover { color: var(--accent); }
+.site-foot__nav { margin: 0 auto 12px; display: flex; justify-content: center; }
+.site-foot__nav[hidden] { display: none; }
+.back-today-btn {
+  min-height: 46px; width: 100%; max-width: 240px; border-radius: 999px;
+  font-weight: 700; font-size: 1rem; white-space: nowrap;
+  background: #fff; border-color: var(--chart-bar); color: var(--accent);
+}
+.back-today-btn:active { background: var(--accent-soft); transform: translateY(1px); }
+@media (hover: hover) { .back-today-btn:hover { background: var(--accent-soft); } }
 
 /* ---------- 모달 (하단 시트) ---------- */
 .modal { position: fixed; inset: 0; z-index: 200; display: flex; align-items: flex-end; justify-content: center; }
