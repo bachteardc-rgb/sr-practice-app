@@ -3,9 +3,18 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=27
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=28
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v28 정리 (2026-12-31)
+
+- **영가전에 추가 (A안 — 함초롬바탕 · 본문만 · 4자+4자)**: `독송 → 경전·다라니` 목록을 기존 5종(금강경·천수경·신묘장구대다라니·화엄경 약찬게·법성게)에 **영가전에**를 더해 6종으로 늘렸다(타일 2열 × 3줄). `data/sutras.js` 끝에 `window.SUTRAS.yeongga`를 더했고, 본문은 검증한 `/workspace/tmp/yeonggajeone_168.json` 그대로 **11연 · 168줄**이다(한 글자도 고치지 않음, 진언·회향 없이 끝줄 `아미타불 극락세계 / 상품상생 하옵소서`에서 마무리). `id: 'yeongga'`, `title: '영가전에'`, `hanjaTitle: '靈駕前에'`, `subtitle: '靈駕前에 · 4자 4자 독송 (본문)'`, 카드 맨 아래 출처 1줄 `1990년대부터 사찰 재·제사 의식에서 널리 독송되어 온 법문입니다(일부 문헌에 강남포교원 성열스님 작으로 기록). 개인 수행용.`
+- **4자 + 4자 한 줄 8자 큰 글씨**: `영가전에`일 때만 `#chantContent`에 `.chant-card--ygj`를 토글해 카드 여백을 좁혔다(`padding: 16px 10px`, 좌우 테두리 0, 좌우 `margin: -6px`, `border-radius: 10px`). `.ygj-line`은 `font-family: "HANBatang", var(--serif), serif; font-weight: 400`, `display: flex; justify-content: space-between; align-items: baseline`, `font-size: clamp(26px, 8.7vw, 38px)`(390px에서 **33.93px**), `line-height: 1.56`, `letter-spacing: 0`, `white-space: nowrap`. 왼쪽 4자는 왼쪽 끝, 오른쪽 4자는 오른쪽 끝에 붙어 390px에서 좌우 바깥 끝 여백이 정확히 같고(오차 0px), 168줄 모두 한 줄(높이 52.94px 동일)로 줄바꿈·넘침이 없다. 3자 예외 2줄(`제행은 | 무상이요`, `생자는 | 필멸이라`)은 왼쪽 3자를 왼쪽 끝에 그대로 두고 오른쪽 4자는 다른 줄과 같은 우측 끝선에 맞췄다. 연 사이 `margin-bottom: 26px`. 125%·150%는 `clamp(26px, 9vw/9.2vw, 39px/40px)`로만 조금 키워 8자가 한 줄에 남고 가로 넘침 0이다. 함초롬바탕(`HANBatang`)은 대념처경 v26 `@font-face`(jsDelivr 원본 주소)를 그대로 쓴다.
+- **경전·다라니 목록 문구**: 이제 영가전에가 앱 안에 들어왔으므로 `외부 참고 링크`에서 중복이던 `영가전에` 링크를 빼고(조계종 표준 금강경 참고만 남김) 안내 문구를 「참고용 외부 원문 페이지로 연결됩니다.」로, 목록 소개를 「고전 경전과 다라니를 한자·한글 독음으로, 영가전에는 4자 4자 큰 글씨로 읽습니다.」로 고쳤다. 경전 5종에는 읽음/완료 버튼이 원래 없어 영가전에에도 두지 않았고, 독송 집계(삼귀의·오계·대념처경·축원·발원 5단계)와 기존 5종 상태는 그대로다.
+- **그대로 둔 것**: `오늘`·`달력`·`일지`·`관리`, 축원 v27(상단 추가·수정·삭제 3버튼·일괄 수정·체크 일괄 삭제), 대념처경 v26(평면 본문·`HANBatang`), `data/mn10.js`·`calc.js`·`store.js`·`config.js`·`supabase/`, DB 스키마. `v28_back_today.patch`(`오늘 화면으로` 버튼)는 이번 v28에 넣지 않았다(다음 v29 예정).
+- **버전**: `?v=28` · 서비스 워커 캐시 `sr-practice-v29`. `index.html`의 `manifest`·`style.css`·`data/mn10.js`·`data/sutras.js`·`calc.js`·`app.js`와 `sw.js` ASSETS를 `?v=28`로 올렸다.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_yeongga_v28.py` 61항목 통과(6종 메뉴·영가전에 진입, `window.SUTRAS.yeongga`·화면 DOM 11연 168줄이 검증 JSON과 완전 일치, `파지옥`·`옴 가라지야` 0건, `HANBatang` loaded·첫 글꼴 `HANBatang`, 390px 33.93px·대칭 오차 0px·168줄 줄바꿈 0, 100/125/150%·1280×800 넘침 0, 다른 경전 5종·대념처경 v26·축원 v27·삼귀의 회귀, CDN 차단 fallback, 콘솔 오류 0). 스크린샷: `browser/sr_v28_ygj_menu.png` · `sr_v28_ygj_top.png` · `sr_v28_ygj_end.png`.
 
 ## v27 정리 (2026-12-31)
 
@@ -257,6 +266,8 @@ python3 -m http.server 8123
 | `qa_mn10_v24.py` | v24 대념처경 음절 줄바꿈 로컬 QA — `.mn10-line` `word-break: normal`·`overflow-wrap: break-word`·`text-align: justify`·Seokbo 400, 1번 문단 어절 간격 고름·오른쪽 끝 음절 줄바꿈, 100/150%·1280 넘침, 문단 101개 내용 일치, 콘솔 오류 |
 | `qa_chuwon_v27.py` | v27 축원카드 3버튼·일괄 수정·체크 일괄 삭제 로컬 QA 78항목 — 보기 3버튼 균등·높이 46px+·카드 버튼 0, 추가 4줄 카드·검증·저장, 일괄 수정 2장 동시·오류 시 무저장·바뀐 카드/구성원만 enqueue(가짜 RPC)·복합 보존, 삭제 28px 원형 체크·복수 선택·전체 선택·confirm 취소/확인·복합 경고, 100/125/150%·1280 넘침 0, 대념처경 v26 회귀, 콘솔 오류 0 |
 | `qa_mn10_v26.py` | v26 대념처경 평면화·함초롬바탕 로컬 QA 81항목 — `details` 0·`#mn10AllOpen/#mn10AllClose` 0, 평면 `section` 15개(하위 4), `HANBatang` loaded·`justify`·`normal`·`break-word`, 390px 본문 폭 350px(89.7%), 중첩 상자 0, 한자 74자 글리프 렌더링, 100/125/150%·1280 넘침 0, 축원 v25 회귀, CDN 차단 fallback, 콘솔 오류 0 |
+| `qa_yeongga_v28.py` | v28 영가전에 로컬 QA 61항목 — 경전·다라니 6종 메뉴, 영가전에 진입 `chant-card--ygj`, 11연 168줄 JSON·DOM 완전 일치(첫 줄·둘째 줄·3자 예외 2줄·끝 줄, 진언 0건), 출처 1줄, `HANBatang` loaded·400·33.93px·줄간격 1.56, 168줄 한 줄(줄바꿈 0·높이 동일)·좌우 대칭 오차 0px, 100/125/150%·1280 넘침 0, 경전 5종·대념처경 v26·축원 v27 회귀, CDN 차단 fallback, 콘솔 오류 0 |
+| `live_check_v28_ygj.py` | v28 라이브 QA — `?v=28` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v29`·영가전에 168줄·`HANBatang`·넘침 0·콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.

@@ -47,7 +47,7 @@
     chantDay: C.todayStr(),
     chantPrayerTab: 'alive',   // 축원 카드 탭 — 'alive'(생축) | 'memorial'(영가)
     chantMode: 'daily',       // 'daily'(일일 독송) | 'sutra'(경전·다라니)
-    sutraId: null,            // null(5종 목록) | 'diamond' | 'cheonsu' | 'sinmyo' | 'yakchang' | 'beopseong'
+    sutraId: null,            // null(6종 목록) | 'diamond' | 'cheonsu' | 'sinmyo' | 'yakchang' | 'beopseong' | 'yeongga'
     sutraScript: 'ko',        // 'ko' | 'both' | 'zh'
     sutraEdition: 'orig',     // 'orig'(원문) | 'ko'(한글판) — 금강경
     sutraChapter: 1,          // 금강경 1~32분
@@ -1091,11 +1091,11 @@
     { id: 'cheonsu', sub: '정구업진언 ~ 귀명례삼보' },
     { id: 'sinmyo', sub: '천수경의 중심 다라니' },
     { id: 'yakchang', sub: '7언 54게송' },
-    { id: 'beopseong', sub: '7언 30구 210자' }
+    { id: 'beopseong', sub: '7언 30구 210자' },
+    { id: 'yeongga', sub: '4자 4자 독송 · 본문 168줄' }
   ];
   const SUTRA_SCRIPTS = [['ko', '한글 독음'], ['both', '한자 함께'], ['zh', '한자 원문']];
   const SUTRA_LINKS = [
-    { name: '영가전에', url: 'https://www.buddhapada.net/index/%EC%95%84/%EC%98%81%EA%B0%80%EC%A0%84%EC%97%90' },
     { name: '조계종 표준 금강경 (참고)', url: 'https://m.blog.naver.com/simil_lim/223215025178' }
   ];
   const SUTRA_USE = 'https://unesacra.com/ko/ilgi/bulgyo/geumganggyeong/';
@@ -1103,7 +1103,7 @@
 
   function sutraMenuHtml() {
     let h = '<div class="chant-stage-head"><h2>경전·다라니</h2></div>';
-    h += '<p class="chant-intro">저작권 걱정 없는 고전 경전과 다라니를 한자·한글 독음으로 읽습니다.</p>';
+    h += '<p class="chant-intro">고전 경전과 다라니를 한자·한글 독음으로, 영가전에는 4자 4자 큰 글씨로 읽습니다.</p>';
     h += '<div class="sutra-grid" role="group" aria-label="경전·다라니 고르기">';
     SUTRA_MENU.forEach(function (s) {
       const dt = SU[s.id] || CH[s.id];
@@ -1116,7 +1116,7 @@
     h += '</div>';
     h += '<div class="sutra-links">' +
       '<h3 class="sutra-links__title">외부 참고 링크</h3>' +
-      '<p class="hint">저작권상 앱 안이 아닌 외부 원문 페이지로 연결됩니다.</p>' +
+      '<p class="hint">참고용 외부 원문 페이지로 연결됩니다.</p>' +
       SUTRA_LINKS.map(function (lk) {
         return '<a class="sutra-link" href="' + lk.url + '" target="_blank" rel="noopener"><span>' + esc(lk.name) + '</span><span aria-hidden="true">↗</span></a>';
       }).join('') +
@@ -1241,6 +1241,23 @@
     h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-note">' + esc(Cv.note) + '</p></div>';
     return h;
   }
+  // 영가전에(v28) — 4자 + 4자, 한 줄 8자 큰 글씨. 좌반 4자는 왼쪽 끝, 우반 4자는 오른쪽 끝에 맞춰 좌우 여백을 대칭으로 둔다.
+  function yeonggaHtml() {
+    const Y = SU.yeongga;
+    if (!Y) return '<p class="hint">영가전에 자료를 불러오지 못했습니다.</p>';
+    let h = sutraBackHtml();
+    h += '<div class="chant-stage-head"><h2>' + esc(Y.title) + ' <span class="sutra-hanja-title">' + esc(Y.hanjaTitle) + '</span></h2></div>';
+    h += '<p class="chant-intro">' + esc(Y.subtitle) + '</p>';
+    h += '<div class="ygj-body">';
+    Y.stanzas.forEach(function (st) {
+      h += '<section class="ygj-stanza">' + st.map(function (pair) {
+        return '<p class="ygj-line"><span class="ygj-l">' + esc(pair[0]) + '</span><span class="ygj-r">' + esc(pair[1]) + '</span></p>';
+      }).join('') + '</section>';
+    });
+    h += '</div>';
+    h += '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-note">' + esc(Y.note) + '</p></div>';
+    return h;
+  }
   function renderSutraContent() {
     const box = $('chantContent');
     let h;
@@ -1248,6 +1265,7 @@
     else if (state.sutraId === 'cheonsu') h = cheonsuHtml();
     else if (state.sutraId === 'sinmyo') h = sinmyoHtml();
     else if (state.sutraId === 'yakchang' || state.sutraId === 'beopseong') h = verseSutraHtml(state.sutraId);
+    else if (state.sutraId === 'yeongga') h = yeonggaHtml();
     else h = sutraMenuHtml();
     box.innerHTML = h;
   }
@@ -1927,6 +1945,8 @@
     if (state.chantStage !== 'chuwon') prayerUi = null;
     // 대념처경(v26)에서만 카드 여백을 줄여 본문 폭을 넓힌다. 삼귀의·오계·축원·발원·경전은 기존 여백 그대로.
     $('chantContent').classList.toggle('chant-card--mn10', state.chantMode !== 'sutra' && state.chantStage === 'mn10');
+    // 영가전에(v28)에서만 카드 여백을 좁혀 8자 큰 글씨를 화면 폭에 맞춘다. 다른 경전 5종·일일 독송은 기존 여백 그대로.
+    $('chantContent').classList.toggle('chant-card--ygj', state.chantMode === 'sutra' && state.sutraId === 'yeongga');
     if (state.chantMode === 'sutra') { renderSutraContent(); return; }
     const day = state.chantDay, stage = state.chantStage;
     const st = STAGES.find(function (s) { return s.key === stage; }) || STAGES[0];

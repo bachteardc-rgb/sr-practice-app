@@ -776,6 +776,32 @@ html[data-fs="150"] .card.chant-card--mn10 { padding: 14px 10px; }
 .mn10-sub { margin: 8px 0 6px; font-size: .95rem; font-weight: 700; color: var(--accent-2); }
 /* (이전 MN 10 전용 배지 .mn10-ref는 v22 붓다선원 D22 본문의 사각 번호 .mn10-num으로 바뀜) */
 
+/* 영가전에 (v28) — 함초롬바탕(HANBatang) · 4자 + 4자 한 줄 8자 큰 글씨 · 좌우 바깥 끝선 대칭 */
+.chant-card.chant-card--ygj {
+  padding: 16px 10px;
+  margin-left: -6px; margin-right: -6px;
+  border-left: 0; border-right: 0; border-radius: 10px;
+}
+html[data-fs="150"] .card.chant-card--ygj { padding: 16px 10px; }
+.ygj-stanza { margin: 0 0 26px; }
+.ygj-stanza:last-child { margin-bottom: 0; }
+.ygj-line {
+  margin: 0;
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-family: "HANBatang", var(--serif), serif;
+  font-weight: 400;
+  font-size: clamp(26px, 8.7vw, 38px);
+  line-height: 1.56;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.ygj-l, .ygj-r { display: block; white-space: nowrap; }
+.ygj-r { text-align: right; }
+/* 글자 크기 125%·150%에서도 8자가 한 줄에 남도록 화면 폭 기준 상한으로만 조금 키운다(390px에서 35~36px). */
+html[data-fs="125"] .ygj-line { font-size: clamp(26px, 9vw, 39px); }
+html[data-fs="150"] .ygj-line { font-size: clamp(26px, 9.2vw, 40px); }
+
 /* 축원 카드 (v27 — 상단 추가·수정·삭제 3버튼 · 일괄 수정 · 체크 일괄 삭제) */
 .prayer-tabs { margin: 0 0 8px; }
 .prayer-actionbar { margin: 0 0 12px; }
