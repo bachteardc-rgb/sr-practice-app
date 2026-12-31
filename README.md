@@ -3,9 +3,23 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=29
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=30
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v30 정리 (2026-12-31)
+
+- **금강경을 조계종 표준본으로 통째 이식 (1번 안)**: `독송 → 경전·다라니 → 금강경` 화면을 친구분의 공개 저장소 **`shesrab/geumganggyeong`**(「소리 내어 읽는 금강경」 https://shesrab.github.io/geumganggyeong/, 포교 나눔)의 `sutra.js`·`app.js` 기반으로 바꿨다. 데이터는 새 파일 **`data/diamond.js`** 에 `window.DIAMOND = { title, rites, hoehyang, chapters, gathas, learn }` 로 따로 넣었다(기존 `data/sutras.js` 의 `SUTRAS.diamond`(고려대장경 계열 + Une Sacra 한글판)는 **한 글자도 건드리지 않았다**). 출처는 **『조계종 표준 금강반야바라밀경 주석본』(대한불교조계종 교육원 편역, 2009) · 구마라집 한역 · 1,092구 5,147자**, 제1분~제32분 32분 전문이다. `sutra.js` 의 `TITLE`·`RITES`·`HOEHYANG`·`SUTRA`·`GATHAS`·`LEARN` 을 글자 하나 바꾸지 않고 옮겼고(한자 구(句) 첫머리 `*` 사구게 표점도 그대로), 제작자 표시 `MAKER` 는 넣지 않았다.
+- **화면 구성**: `← 목록으로` · 제목 `금강경 金剛般若波羅蜜經` · 한 줄 출처 `조계종 표준 · 1~32분` 아래에 도구 바 한 줄 — **`한자`**(기본 OFF, `han` 표시/숨김) · **`번역`**(기본 OFF, `kor` 표시/숨김) · **`화면 켜짐`**(Wake Lock API, 미지원 브라우저는 안내 toast) · **독송 시계**(`00:00` 알약 버튼 — 탭해 시작/정지, 시간이 쌓이면 `초기화` 버튼). 한자·번역 설정은 `localStorage` `sr_diamond_prefs` 에 기억한다. 안쪽 탭은 `.subtabs--3` **`독송`(기본) | `게송` | `안내`**.
+  - **독송**: 단계 이동 바 3등분 **`송경의식` · `제1~32분 목차` · `회향`** + 본문 하단 **`← 이전` | `다음 →`**(송경의식 → 제1분 → … → 제32분 → 회향 흐름, 처음·끝에서는 비활성). 송경의식은 정구업진언 · 오방내외안위제신진언 · 개경게(4구) · 개법장진언이고, 진언마다 **3독 염주 점 3개(`○ ○ ○` → 탭할 때마다 `●`, 다시 누르면 그 자리까지)** 와 `초기화` 버튼이 있다. 제N분은 `제N분` 배지 · 소제목(`t · th · sub`) · **한글 음(`eum`)** 큰 함초롬바탕(`HANBatang`, `1.34rem`, 양쪽맞춤, `word-break: normal`) · `한자` 토글 시 한자 본문(`1.05rem`, `HANBatang`) · `번역` 토글 시 우리말 번역(`kor`, 산세리프 읽기 크기). 사구게 구절(`*`)은 왼쪽 초록 괘선 상자로 따로 세운다. 회향은 회향게 4구(`원이차공덕…`)와 **`금강경 독송 마침`** 버튼(누르면 `✓ 금강경 독송 마침 · HH:MM`, 다시 누르면 취소).
+  - **이어 읽기**: 읽던 분을 `localStorage` **`sr_diamond_state`** (`{ bun, doneDay, doneAt }`)에 기억해, 다시 들어오면 상단에 **`이어 읽기 · 제N분 제목`** 배너가 뜨고 누르면 그 분으로 바로 간다. 독송 마침(오늘 읽음)도 같은 키에만 남긴다 — **기존 `독송` 5단계 집계와 DB·`config.js`·`supabase/`·`store.js`·`calc.js` 는 무변경**.
+  - **게송**: 핵심 게송 4종(`GATHAS`) — 제5분 · 제10분 · 제26분 · 제32분. **안내**: `LEARN` 4항목 아코디언(첫 항목 열림, `<div class="pull">` 인용 포함) 그대로.
+- **맨 아래 원본 링크**: 금강경 카드 맨 아래(`.dm-origin`, 마지막 요소)에 출처 2줄 `저본: 『조계종 표준 금강반야바라밀경 주석본』(대한불교조계종 교육원 편역, 2009) · 구마라집 한역 · 1,092구 5,147자` 와 꼬리말 `화엄세계` 링크와 같은 밑줄 링크 **`소리 내어 읽는 금강경 — 원본 페이지 보기`** (`https://shesrab.github.io/geumganggyeong/`, `target="_blank" rel="noopener"`). 기존 `오늘 화면으로` 버튼 + `화엄세계` 푸터는 그대로이고, 맨 아래까지 스크롤하면 회향게 → 원본 링크 → `오늘 화면으로` → `화엄세계` 순서로 한 화면(390×844)에 다 들어온다.
+- **디자인**: `.chant-card--diamond`(대념처경 v26·영가전에 v28처럼 `padding: 14px 10px`·좌우 테두리 0·좌우 `margin: -6px`·`border-radius: 10px`), 초록·아이보리 테마, 함초롬바탕(`HANBatang` `@font-face` 재사용). `html[data-fs]` 100/125/150% 모두 가로 넘침 0, 14px 미만 글씨 0, 44px 미만 터치 0, 콘솔 오류 0.
+- **목록**: `SUTRA_MENU` 의 금강경 부제를 `조계종 표준 · 송경의식·1~32분·회향` 으로 바꿨다. `SUTRA_LINKS` 의 `조계종 표준 금강경 (참고)` 블로그 링크는 그대로 두었다. 구 금강경 전용 화면(원문 독음/한글판 2탭·`sutraLicenseHtml`·`data-sutra-edition`·`data-sutra-ch`)만 걷어냈다.
+- **버전**: `?v=30` · 서비스 워커 캐시 `sr-practice-v31`. `index.html` 의 `manifest`·`style.css`·`data/mn10.js`·`data/sutras.js`·`calc.js`·`app.js` 를 `?v=30` 으로 올리고 `data/sutras.js?v=30` 다음에 `./data/diamond.js?v=30` 을 더했으며, `sw.js` ASSETS에도 `./data/diamond.js?v=30` 을 넣었다.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_diamond_v30.py` 101항목 통과(금강경 진입, `window.DIAMOND` 6키·MAKER 없음, 32분 `han`·`eum`·`kor` 가 원본 `sutra.js` 와 100% 일치(1,092구·5,147자), 32분 화면 DOM 전부 일치, 독송/게송/안내 3탭, 송경의식 4의식·염주 0→1→2→3→초기화·묶음 독립, 송경의식→제1분→제32분→회향·← 이전/다음 →, 한자·번역 토글과 `sr_diamond_prefs`, 이어 읽기 저장·재진입·새로고침 복원, 독송 시계 시작→00:01→정지→초기화, 화면 켜짐 버튼, 금강경 독송 마침과 `오늘 화면으로` 클릭, 카드 맨 아래 원본 링크·`target`·`rel`·출처 문구, HANBatang loaded·한자 452자 토푸 0, 390×844 100/125/150%·1280×800 넘침 0, 회귀 영가전에 168줄·대념처경 101문단·축원 3버튼·`오늘 화면으로` 16개 화면, 콘솔 오류 0). 스크린샷: `browser/sr_v30_diamond_rite.png` · `sr_v30_diamond_ch1.png` · `sr_v30_diamond_hoehyang.png` · `sr_v30_diamond_gathas.png`.
+- **미확인**: 실기기(Android Chrome)에서의 Wake Lock `화면 켜짐` 동작과 폰 화면 확인.
 
 ## v29 정리 (2026-12-31)
 
@@ -135,7 +149,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v30`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v31`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -276,6 +290,8 @@ python3 -m http.server 8123
 | `live_check_v28_ygj.py` | v28 라이브 QA — `?v=28` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v29`·영가전에 168줄·`HANBatang`·넘침 0·콘솔 오류 0 |
 | `qa_back_today_v29.py` | v29 `오늘 화면으로` 로컬 QA 128항목 — 오늘 숨김, 16개 화면(독송 전체·영가전에·달력·일지 기록/분석·관리) 버튼 표시·위치·클릭 복귀, 100/125/150%·1280 넘침 0, 영가전에 168줄·대념처경 v26·축원 v27 회귀, 콘솔 오류 0 |
 | `live_check_v29.py` | v29 라이브 QA — `?v=29` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v30`·오늘 숨김/독송·영가전에·달력·일지·관리 표시·클릭 복귀·콘솔 오류 0 |
+| `qa_diamond_v30.py` | v30 금강경(조계종 표준) 로컬 QA 101항목 — `data/diamond.js`(`window.DIAMOND`)와 원본 `sutra.js` 100% 일치(32분·1,092구·5,147자·MAKER 없음), 32분 화면 DOM 일치, 도구 바(한자·번역·화면 켜짐·독송 시계), 독송/게송/안내 3탭, 송경의식 3독 염주, 송경의식→제1분→제32분→회향, 이어 읽기·시계, 원본 링크·`오늘 화면으로`, HANBatang·한자 452자 토푸 0, 100/125/150%·1280 넘침 0, 회귀 16개 화면, 콘솔 오류 0 |
+| `live_check_v30.py` | v30 라이브 QA — `?v=30` HTTP 200·자산 SHA-256 일치(`data/diamond.js` 포함)·`sw.js` `sr-practice-v31`·금강경 32분·도구 토글·원본 링크·콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.
