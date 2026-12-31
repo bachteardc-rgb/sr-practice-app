@@ -1283,16 +1283,14 @@
   const SUTRA_LINKS = [];
 
   function sutraMenuHtml() {
+    // v35: 메뉴에서는 경 이름만 보여 준다(한자 부제·설명·위쪽 안내 문구 없음).
     let h = '<div class="chant-stage-head"><h2>경전·다라니</h2></div>';
-    h += '<p class="chant-intro">고전 경전과 다라니를 한자·한글 독음으로, 영가전에는 4자 4자 큰 글씨로 읽습니다.</p>';
     h += '<div class="sutra-grid" role="group" aria-label="경전·다라니 고르기">';
     SUTRA_MENU.forEach(function (s) {
       const dt = SU[s.id] || CH[s.id];
       if (!dt) return;
       h += '<button type="button" class="sutra-tile" data-sutra="' + s.id + '">' +
-        '<span class="sutra-tile__t">' + esc(dt.title) + '</span>' +
-        '<span class="sutra-tile__h">' + esc(dt.hanjaTitle) + '</span>' +
-        '<span class="sutra-tile__s">' + esc(s.sub) + '</span></button>';
+        '<span class="sutra-tile__t">' + esc(dt.title) + '</span></button>';
     });
     h += '</div>';
     if (SUTRA_LINKS.length) {
@@ -1691,7 +1689,6 @@
     if (state.dmTab !== 'recite' && state.dmTab !== 'gathas' && state.dmTab !== 'learn') state.dmTab = 'recite';
     let h = sutraBackHtml();
     h += '<div class="chant-stage-head dm-tophead"><h2>금강경 <span class="sutra-hanja-title">金剛般若波羅蜜經</span></h2></div>';
-    h += '<p class="dm-src">조계종 표준 · 1~32분</p>';
     h += dmToolsHtml();
     h += '<div class="subtabs subtabs--3 dm-subtabs" role="group" aria-label="금강경 보기">' +
       [['recite', '독송'], ['gathas', '게송'], ['learn', '안내']].map(function (t) {
@@ -1713,7 +1710,7 @@
     }
     h += '</div>';
     // 맨 아래 원본 링크 — 꼬리말 화엄세계 링크와 같은 깔끔한 밑줄 링크
-    h += '<div class="dm-origin"><p class="dm-origin__src">저본: 『조계종 표준 금강반야바라밀경 주석본』(대한불교조계종 교육원 편역, 2009) · 구마라집 한역 · 1,092구 5,147자</p>' +
+    h += '<div class="dm-origin"><p class="dm-origin__src">출처: 『조계종 표준 금강반야바라밀경 주석본』(대한불교조계종 교육원 편역, 2009)</p>' +
       '<a class="dm-origin__link" href="' + DM_ORIGIN + '" target="_blank" rel="noopener">소리 내어 읽는 금강경 — 원본 페이지 보기</a></div>';
     return h;
   }
@@ -1749,12 +1746,17 @@
     const verse = ks.length === 2 && zs.length === 2 && ks.concat(zs).every(function (t) { return Array.from(t).length === 7; });
     return '<div class="cs-line' + (verse ? ' cs-line--verse' : '') + '">' + csClauses(ko, zh).join('') + (rep ? '<span class="cs-rep">(' + rep + '편)</span>' : '') + '</div>';
   }
-  function csSourceHtml(Cc) {
-    let h = '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-source">' + esc(Cc.note) + '</p>';
-    if (Cc.sourceUrl) h += '<p class="chant-source"><a href="' + esc(Cc.sourceUrl) + '" target="_blank" rel="noopener">' + esc(Cc.sourceLabel || Cc.sourceUrl) + '</a><br>' + esc(Cc.sourceUrl) + '</p>';
-    if (Cc.desc) h += '<p class="chant-note">' + esc(Cc.desc) + '</p>';
+  // v35: 출처는 화면 맨 아래에 딱 한 번만, 짧은 이름 + 공식 링크로.
+  const JOGYESA_SRC = '출처: 대한불교조계종 조계사 『우리절 조계사 불공의례』 · 개인 수행용 무료 공유본';
+  const JOGYESA_SRC_LABEL = '우리절 조계사 불공의례 — 조계사 공식 안내';
+  function sutraFootSrcHtml(text, url, label) {
+    let h = '<div class="chant-sourcebox chant-sourcebox--foot"><p class="chant-source">' + esc(text) + '</p>';
+    if (url) h += '<p class="chant-source"><a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(label || url) + '</a></p>';
     h += '</div>';
     return h;
+  }
+  function csSourceHtml(Cc) {
+    return sutraFootSrcHtml(JOGYESA_SRC, Cc.sourceUrl, JOGYESA_SRC_LABEL);
   }
   function cheonsuHtml() {
     const Cc = CH.cheonsu;
@@ -1762,7 +1764,6 @@
     const mode = state.csScript === 'ko' ? 'eum' : (state.csScript === 'zh' ? 'han' : 'both');
     let h = sutraBackHtml();
     h += '<div class="chant-stage-head"><h2>' + esc(Cc.title) + ' <span class="sutra-hanja-title">' + esc(Cc.hanjaTitle) + '</span></h2></div>';
-    h += '<p class="chant-intro">' + esc(Cc.tagline) + '</p>';
     h += csScriptHtml();
     h += '<div class="dm cs-page" data-mode="' + mode + '">';
     if (mode === 'han') h += '<p class="cs-zhhint">한문(漢文)이 있는 구절만 보여 줍니다. 한문이 없는 진언 줄은 빠집니다.</p>';
@@ -1780,7 +1781,6 @@
     if (!Ck || !Ck.sections) return sutraBackHtml() + '<p class="hint">한글 천수경 자료를 불러오지 못했습니다.</p>';
     let h = sutraBackHtml();
     h += '<div class="chant-stage-head"><h2>' + esc(Ck.title) + ' <span class="sutra-hanja-title">' + esc(Ck.hanjaTitle) + '</span></h2></div>';
-    h += '<p class="chant-intro">' + esc(Ck.tagline) + '</p>';
     h += '<div class="cs-ko">';
     Ck.sections.forEach(function (sec) {
       h += '<section class="sutra-sec cs-sec">';
@@ -1800,7 +1800,6 @@
     if (!S) return '<p class="hint">신묘장구대다라니 자료를 불러오지 못했습니다.</p>';
     let h = sutraBackHtml();
     h += '<div class="chant-stage-head"><h2>' + esc(S.title) + ' <span class="sutra-hanja-title">' + esc(S.hanjaTitle) + '</span></h2></div>';
-    h += '<p class="chant-intro">' + esc(S.tagline) + '</p>';
     h += sinmyoLinesHtml();
     h += csSourceHtml(S);
     return h;
@@ -1810,7 +1809,6 @@
     if (!Cv) return '<p class="hint">자료를 불러오지 못했습니다.</p>';
     let h = sutraBackHtml();
     h += '<div class="chant-stage-head"><h2>' + esc(Cv.title) + ' <span class="sutra-hanja-title">' + esc(Cv.hanjaTitle) + '</span></h2></div>';
-    h += '<p class="chant-intro">' + esc(Cv.tagline) + '</p>';
     h += sutraScriptHtml();
     if (Cv.titleLine) h += '<div class="sutra-body sutra-titleline">' + sutraPairHtml(Cv.titleLine) + '</div>';
     h += '<div class="sutra-body">' + sutraLinesHtml(Cv.lines) + '</div>';
@@ -1823,7 +1821,6 @@
     if (!Y) return '<p class="hint">영가전에 자료를 불러오지 못했습니다.</p>';
     let h = sutraBackHtml();
     h += '<div class="chant-stage-head"><h2>' + esc(Y.title) + ' <span class="sutra-hanja-title">' + esc(Y.hanjaTitle) + '</span></h2></div>';
-    h += '<p class="chant-intro">' + esc(Y.subtitle) + '</p>';
     h += '<div class="ygj-body">';
     Y.stanzas.forEach(function (st) {
       h += '<section class="ygj-stanza">' + st.map(function (pair) {
@@ -1898,8 +1895,8 @@
       }).join('') + '</ol>';
   }
   function mn10Html() {
-    let h = '<div class="chant-sourcebox"><p class="chant-source">출처: ' + esc(MN.source) + '<br><a href="' + esc(MN.sourceUrl) + '" target="_blank" rel="noopener">' + esc(MN.sourceLabel) + '</a></p>' +
-      '<p class="chant-note">' + esc(MN.note) + '</p></div>';
+    // v35: 상단 출처 박스를 거두어 맨 아래 한 번만 남긴다.
+    let h = '';
     h += '<div class="mn10-nav" role="group" aria-label="대념처경 장 바로가기">' + MN.chapters.map(function (c, i) {
       return '<button type="button" class="mn10-nav__btn" data-mn10-jump="' + i + '">' + esc(MN_CHAPTER_SHORT[i] || c.title) + '</button>';
     }).join('') + '</div>';

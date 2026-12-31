@@ -3,9 +3,20 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=34
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=35
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v35 정리 (2026-12-31)
+
+- **`경전·다라니` 메뉴는 경 이름만**: 일곱 타일(`금강경` · `천수경` · `한글 천수경` · `신묘장구대다라니` · `화엄경 약찬게` · `법성게` · `영가전에`)에서 한자 부제(`.sutra-tile__h`)·설명(`.sutra-tile__s`)·위쪽 안내 문구(`.chant-intro`)를 모두 걷어냈다. `#chantContent` 글자는 `경전·다라니` 제목과 경 이름 일곱 개뿐(외부 참고 링크 상자 없음). `SUTRAS`/`CHANGS` 데이터의 `hanjaTitle`·`tagline`·`note`는 그대로 두고 메뉴 렌더링에서만 뻈다.
+- **타일 모양**: `.sutra-tile` 을 경 이름 한 줄 버튼으로 다듬었다(`min-height: 58px`, 가운데 정렬, `padding: 10px 8px`, 2열 7타일 마지막 한 칸 전체 폭). 390px 100%·125%는 2열에서 경 이름 모두 한 줄(글자 상자 넘침 0), 150%는 `html[data-fs="150"] .sutra-grid` 1열로 펼쳐 한 줄, 1280px은 100%·125% 2열·150% 1열이다. `.sutra-tile__h`·`.sutra-tile__s` 규칙은 지웠다.
+- **안쪽 경전 화면 — 상단 설명·출처 걷어내기**: 일곱 경전 화면 모두 제목 바로 아래의 `chant-intro`(tagline·subtitle·desc)와 상단 출처 문구를 없애 제목 다음에 바로 본문(또는 3모드 버튼·목록)이 시작된다. 천수경·한글 천수경·신묘장구대다라니의 `짝수쪽`·`홀수쪽`·`36~69쪽`·`36~68쪽`·`37~69쪽`·`48~50쪽`·`2014-07-02 조판`·`한자병기 독음 (…`·`종단 표준의례 한글 독송` 같은 조판·쪽수 설명은 화면에서 모두 사라졌다(데이터 원문은 무변경).
+- **출처는 맨 아래 한 번만, 짧게**: 조계사 화면 셋(천수경·한글 천수경·신묘장구대다라니)은 맨 아래에 `출처: 대한불교조계종 조계사 『우리절 조계사 불공의례』 · 개인 수행용 무료 공유본` + 링크 `우리절 조계사 불공의례 — 조계사 공식 안내`(조계사 공식 페이지)만 한 번. 원시 URL·`desc` 안내는 뺐다. 금강경은 상단 `조계종 표준 · 1~32분`(`.dm-src`)을 없애고 맨 아래 `.dm-origin` 을 `출처: 『조계종 표준 금강반야바라밀경 주석본』(대한불교조계종 교육원 편역, 2009)` + `소리 내어 읽는 금강경 — 원본 페이지 보기` 링크 하나로 간추렸다. 화엄경 약찬게·법성게·영가전에는 맨 아래 한 줄 출처 주석만 남겼다.
+- **대념처경**: `일일 독송 → 대념처경` 본문 맨 위에 있던 출처 박스를 거두어 맨 아래 `.chant-sourcebox--foot` 한 번만 남겼다(장 바로가기·상태 상자 `.mn10-syncbar`·완료 버튼 `.mn10-donebar` 는 그대로).
+- **버전·캐시**: `index.html` 자산 쿼리 `?v=35` 8곳, `sw.js` `CACHE = 'sr-practice-v36'`·ASSETS `?v=35`. **무변경**: `data/*`(sutras·diamond·chants·mn10·texts·lunar) · `calc.js` · `store.js` · `config.js` · `supabase/` · DB.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_sutra_menu_v35.py` 통과(`report_sutra_menu_v35.json`) — 메뉴 7타일 글자가 경 이름 7개뿐(`sutra-tile__h` 0·`sutra-tile__s` 0·`chant-intro` 0·`sutra-links` 0), 7타일 각각 클릭 → 해당 경전 화면(내부 제목·한자 부제·본문 유지), 7개 경전 화면 상단 설명·출처 0·맨 아래 출처 정확히 1개(조계사 셋은 짧은 이름 + 공식 링크), 금지 문구 0건, 대념처경 상단 출처 0·맨 아래 1개·상태 상자·완료 버튼 유지, 레이아웃 390×844·1280×800 × 100/125/150% 넘침 0·잘림 0·44px 미만 터치 0, 회귀(천수경 3모드·축원·삼귀의·대념처경), 무접촉 파일 변경 0, 콘솔 오류 0. 스크린샷: `browser/sr_v35_sutra_menu.png` · `sr_v35_sutra_menu_fs150.png` · `sr_v35_cheonsu_top.png` · `sr_v35_cheonsu_ko_top.png` · `sr_v35_cheonsu_foot.png`.
+- **미확인**: 실제 휴대폰(Android Chrome)에서 서비스 워커 캐시(`sr-practice-v36`) 갱신.
 
 ## v34 정리 (2026-12-31)
 

@@ -1075,14 +1075,13 @@ html[data-fs="125"] .pce-row input.pce-in, html[data-fs="150"] .pce-row input.pc
 /* 경전·다라니 */
 .sutra-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 16px; }
 .sutra-tile {
-  min-height: 96px; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  padding: 12px 6px; border: 1.5px solid var(--line-strong); border-radius: 14px; background: #fff; color: var(--ink);
+  min-height: 58px; min-width: 0; display: flex; align-items: center; justify-content: center;
+  padding: 10px 8px; border: 1.5px solid var(--line-strong); border-radius: 14px; background: #fff; color: var(--ink);
   font: inherit; text-align: center; cursor: pointer; touch-action: manipulation;
 }
 .sutra-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.sutra-tile__t { font-family: var(--serif); font-size: 1.18rem; font-weight: 700; line-height: 1.3; word-break: keep-all; }
-.sutra-tile__h { font-family: var(--serif); font-size: .875rem; color: var(--accent-2); line-height: 1.35; word-break: keep-all; }
-.sutra-tile__s { font-size: .875rem; color: var(--muted); line-height: 1.3; word-break: keep-all; }
+.sutra-tile__t { font-family: var(--serif); font-size: 1.18rem; font-weight: 700; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+html[data-fs="125"] .sutra-grid, html[data-fs="150"] .sutra-grid { grid-template-columns: 1fr; }
 .sutra-links { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 8px; }
 .sutra-links__title { margin: 0; font-family: var(--serif); font-size: 1.05rem; }
 .sutra-links .hint { margin: 0; }
