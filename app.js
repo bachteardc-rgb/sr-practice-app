@@ -30,6 +30,10 @@
   const STAGE_KEYS = STAGES.map(function (s) { return s.key; });
   const CHANT_FAM = 'chuwon_fam:';
   const MN_CHAPTER_SHORT = ['몸', '느낌', '마음', '법', '맺음'];
+  // 대념처경(v33) — 종이책(일지 목표값)과 앱 읽음(내부 표식 mn10_app)을 합쳐 오늘·독송·일지가 같은 횟수를 본다.
+  // mn10_app 은 sr_chant_logs 의 숨김 표식이며 독송 5단계 집계·관리·CSV에는 세지 않는다.
+  const MN10_STAGE = 'mn10';
+  const MN10_APP_STAGE = 'mn10_app';
 
   // ---------- 상태 ----------
   const state = {
@@ -754,8 +758,50 @@
   }
   function countChantStages(day) {
     let n = 0;
-    STAGE_KEYS.forEach(function (k) { if (getChant(day, k)) n++; });
+    STAGE_KEYS.forEach(function (k) {
+      if (k === MN10_STAGE ? mn10IsDone(day) : getChant(day, k)) n++;
+    });
     return n;
+  }
+
+  // ---------- 대념처경 — 종이책(일지 목표값) + 앱 읽음 통합 (v33) ----------
+  // 이름에 '대념처경'이 든 수행 목표(공백 무시). 활성 목표를 먼저, 없으면 비활성 중 첫 번째를 쓴다.
+  function mn10Goal() {
+    const gs = state.goals || [];
+    const match = function (g) { return String((g && g.name) || '').replace(/\s+/g, '').indexOf('대념처경') >= 0; };
+    const act = gs.filter(function (g) { return g.active && match(g); });
+    if (act.length) return act[0];
+    const rest = gs.filter(match);
+    return rest.length ? rest[0] : null;
+  }
+  // 일지에 적은 대념처경 횟수(= 최종 합계: 종이책 + 앱). 음수·빈값은 0. 소수·정수 그대로 둔다.
+  function journalTotal(day) {
+    const g = mn10Goal();
+    if (!g) return 0;
+    const e = state.days[day];
+    const n = Number(e && e.values ? e.values[g.id] : 0);
+    return (isFinite(n) && n > 0) ? n : 0;
+  }
+  // 앱에서 직접 읽은 횟수(내부 표식 mn10_app — 0 또는 1)
+  function mn10AppCount(day) { return getChant(day, MN10_APP_STAGE) ? 1 : 0; }
+  // 최종 읽음 상태 — 일지 1회 이상 · 기존 독송 체크 · 앱 읽음 1회 중 하나라도 있으면 읽음 완료
+  function mn10IsDone(day) { return journalTotal(day) >= 1 || !!getChant(day, MN10_STAGE) || mn10AppCount(day) >= 1; }
+  // 합계를 '일지 N + 앱 1' / '일지 N' / '앱 1' 로 풀어 쓴다(앱 1회는 합계에 이미 들어 있다).
+  function mn10PartsText(total, app) {
+    const t = (isFinite(Number(total)) && Number(total) > 0) ? Number(total) : 0;
+    const paper = Math.max(0, t - (app ? 1 : 0));
+    if (app && paper > 0) return '일지 ' + fmtNum(paper) + ' + 앱 1';
+    if (app) return '앱 1';
+    if (paper > 0) return '일지 ' + fmtNum(paper);
+    return '';
+  }
+  // 화면 공통 상태 문구 — '읽음 완료 · 총 2회 (일지 1 + 앱 1)' / 읽지 않았으면 ''
+  function mn10StatusText(day) {
+    if (!mn10IsDone(day)) return '';
+    const total = journalTotal(day), app = mn10AppCount(day);
+    if (!(total > 0)) return '읽음 완료';
+    const parts = mn10PartsText(total, app);
+    return '읽음 완료 · 총 ' + fmtNum(total) + '회' + (parts ? ' (' + parts + ')' : '');
   }
 
   // ---------- 주기 · 붓기 정도 (기존 sr_chant_logs 표에 숨김 표식으로 저장 — 독송 5단계 집계와 분리) ----------
@@ -1033,14 +1079,28 @@
     // 오늘 독송 빠른 체크
     let doneCount = 0;
     const quick = STAGES.map(function (s) {
-      const at = getChant(today, s.key);
+      const isMn10 = s.key === MN10_STAGE;
+      const at = isMn10 ? mn10IsDone(today) : getChant(today, s.key);
       if (at) doneCount++;
+      let subText;
+      let extra = '';
+      if (isMn10 && mn10Goal()) {
+        const app = mn10AppCount(today);
+        subText = at ? ('✓ ' + mn10StatusText(today)) : '아직 읽지 않음 · 눌러서 보기';
+        extra = '<button type="button" class="quick-app' + (app ? ' is-on' : '') + '" data-quick-toggle="mn10" aria-pressed="' + (app ? 'true' : 'false') + '" aria-label="' + (app ? '앱 읽음 취소 (-1)' : '앱에서도 읽음 (+1)') + '" title="' + (app ? '앱 읽음 취소 (-1)' : '앱에서도 읽음 (+1)') + '">' + (app ? '앱 취소' : '앱 +1') + '</button>';
+      } else if (isMn10) {
+        const rawAt = getChant(today, s.key);
+        subText = rawAt ? ('읽음 완료 · ' + clockOf(rawAt)) : '아직 읽지 않음 · 눌러서 보기';
+      } else {
+        subText = at ? ('읽음 완료 · ' + clockOf(at)) : '아직 읽지 않음 · 눌러서 보기';
+      }
       return '<div class="quick-row">' +
         '<button type="button" class="quick-check' + (at ? ' is-done' : '') + '" data-quick-toggle="' + s.key + '" aria-pressed="' + (at ? 'true' : 'false') + '" aria-label="' + esc(s.name) + ' 오늘 완료 체크">' +
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>' +
         '<button type="button" class="quick-name" data-quick-open="' + s.key + '">' +
           '<span class="quick-name__t">' + esc(s.name) + '</span>' +
-          '<span class="quick-name__s">' + (at ? ('읽음 완료 · ' + clockOf(at)) : '아직 읽지 않음 · 눌러서 보기') + '</span></button>' +
+          '<span class="quick-name__s">' + esc(subText) + '</span></button>' +
+        extra +
       '</div>';
     }).join('');
     $('todayQuick').innerHTML = quick;
@@ -1062,6 +1122,114 @@
   // 독송 화면
   // ==========================================================================
   function toggleChant(day, stage) {
+    if (stage === MN10_STAGE) { toggleMn10(day); return; }
+    toggleChantRaw(day, stage);
+  }
+
+  // 대념처경 읽음 표식 한 단계를 켜거나 끈다 — sr_chant_logs(day, stage).
+  function setMn10Stage(day, on) {
+    const cur = getChant(day, MN10_STAGE);
+    if (on) {
+      if (cur) return;
+      const at = nowIso();
+      (state.chant[day] = state.chant[day] || {})[MN10_STAGE] = at;
+      enqueue('save_chant', { day: day, stage: MN10_STAGE, done: true, done_at: at });
+    } else if (cur) {
+      delete state.chant[day][MN10_STAGE];
+      if (!Object.keys(state.chant[day]).length) delete state.chant[day];
+      enqueue('save_chant', { day: day, stage: MN10_STAGE, done: false });
+    }
+  }
+  function setMn10App(day, on) {
+    const cur = !!getChant(day, MN10_APP_STAGE);
+    if (on) {
+      if (cur) return;
+      const at = nowIso();
+      (state.chant[day] = state.chant[day] || {})[MN10_APP_STAGE] = at;
+      enqueue('save_chant', { day: day, stage: MN10_APP_STAGE, done: true, done_at: at });
+    } else if (cur) {
+      delete state.chant[day][MN10_APP_STAGE];
+      if (!Object.keys(state.chant[day]).length) delete state.chant[day];
+      enqueue('save_chant', { day: day, stage: MN10_APP_STAGE, done: false });
+    }
+  }
+  // 대념처경 목표값만 바꿔 저장한다 — 그날 일지의 다른 칸(주요사건·태그·기분·수면·날씨 …)은 한 글자도 잃지 않는다.
+  // 일지가 아직 없는 날이면 빈 일지를 만들어 목표값만 넣는다(빈 주요사건은 보낼 때 U+200B로 바뀐다).
+  function saveMn10GoalValue(day, newTotal) {
+    const g = mn10Goal();
+    if (!g) return false;
+    const v = Math.max(0, Number(newTotal) || 0);
+    let entry;
+    if (state.days[day]) {
+      entry = Object.assign({}, state.days[day]);
+      entry.values = Object.assign({}, entry.values || {});
+    } else {
+      entry = {
+        day: day, main_event: '', event_tags: [], mood: '', condition: '', pain_level: 0, pain_parts: [],
+        med_taken: false, med_memo: '', sleep_hours: null, caffeine_cups: null, times: [], place: '', weather: {}
+      };
+      entry.values = {};
+    }
+    entry.values[g.id] = v;
+    const values = entry.values;
+    const saved = applyLocalSaveDay(day, entry, values);
+    queueSaveDay(day, saved, values);
+    persistCache();
+    // 일지 화면이 이 날을 보고 있으면 그 목표 숫자칸만 새 합계로 맞춘다(다른 입력 중인 칸은 건드리지 않는다).
+    if (state.editDay === day && form) {
+      form.values[g.id] = v;
+      const row = findGoalRow(g.id);
+      const inp = row ? row.querySelector('input[data-goal-val]') : null;
+      if (inp) inp.value = String(v);
+      updateGoalRow(g.id);
+      updateDayRatePill();
+      if (dirty) scheduleDraft();
+    }
+    return true;
+  }
+  // 앱에서 대념처경을 읽었을 때(+1) / 취소(-1) — 합계는 '종이책(일지) + 앱 1회'로 언제나 더해진다.
+  function toggleMn10(day) {
+    if (!mn10Goal()) { toggleChantRaw(day, MN10_STAGE); return; }
+    const app = mn10AppCount(day) >= 1;
+    const total = journalTotal(day);
+    if (!app) {
+      const newTotal = total + 1;
+      setMn10App(day, true);
+      setMn10Stage(day, true);
+      saveMn10GoalValue(day, newTotal);
+      persistCache();
+      toast('앱에서 읽음 1회를 더해 총 ' + fmtNum(newTotal) + '회가 되었습니다.');
+    } else {
+      const newTotal = Math.max(0, total - 1);
+      setMn10App(day, false);
+      setMn10Stage(day, newTotal >= 1);
+      saveMn10GoalValue(day, newTotal);
+      persistCache();
+      toast(newTotal >= 1 ? ('앱 읽음 1회를 빼서 총 ' + fmtNum(newTotal) + '회가 되었습니다.') : '앱 읽음을 취소했습니다.');
+    }
+    if (state.view === 'chant') renderChantContent();
+    if (state.view === 'today') renderToday();
+    if (state.view === 'calendar') renderCalendar();
+    if (state.view === 'journal') {
+      renderJournalChips();
+      if (state.jtab === 'analysis') renderAnalysis();
+    }
+  }
+  // 일지 저장 뒤 대념처경 독송 체크를 맞춘다 — 1회 이상이면 자동 완료, 0(또는 빈칸)이면 앱 읽음 표식까지 모두 해제.
+  function syncMn10AfterJournalSave(day, values) {
+    const g = mn10Goal();
+    if (!g) return;
+    const n = Number(values ? values[g.id] : 0);
+    const total = (isFinite(n) && n > 0) ? n : 0;
+    if (total >= 1) {
+      setMn10Stage(day, true);
+    } else {
+      setMn10App(day, false);
+      setMn10Stage(day, false);
+    }
+  }
+
+  function toggleChantRaw(day, stage) {
     const cur = getChant(day, stage);
     let payload;
     const isFam = stage.indexOf(CHANT_FAM) === 0;
@@ -2315,11 +2483,31 @@
     const day = state.chantDay, stage = state.chantStage;
     const st = STAGES.find(function (s) { return s.key === stage; }) || STAGES[0];
     const doneAt = getChant(day, stage);
+    const isMn10 = stage === MN10_STAGE;
+    const mn10G = isMn10 ? mn10Goal() : null;
     let h = '';
     if (day !== C.todayStr()) {
       h += '<div class="chant-daybar"><span>' + esc(C.fmtKoreanDate(day)) + ' 독송 기록</span><button type="button" class="btn sm" id="chantBackToday">오늘로</button></div>';
     }
-    h += '<div class="chant-stage-head"><h2>' + esc(st.name) + '</h2><span class="pill ' + (doneAt ? 'pill--ok' : 'pill--muted') + '">' + (doneAt ? ('읽음 완료 · ' + clockOf(doneAt)) : '아직 읽지 않음') + '</span></div>';
+    let headPill;
+    if (isMn10 && mn10G) {
+      const done = mn10IsDone(day);
+      const total = journalTotal(day);
+      const txt = done ? (total > 0 ? '✓ 읽음 완료 · 총 ' + fmtNum(total) + '회' : '✓ 읽음 완료') : '아직 읽지 않음';
+      headPill = '<span class="pill ' + (done ? 'pill--ok' : 'pill--muted') + '">' + esc(txt) + '</span>';
+    } else {
+      headPill = '<span class="pill ' + (doneAt ? 'pill--ok' : 'pill--muted') + '">' + (doneAt ? ('읽음 완료 · ' + clockOf(doneAt)) : '아직 읽지 않음') + '</span>';
+    }
+    h += '<div class="chant-stage-head"><h2>' + esc(st.name) + '</h2>' + headPill + '</div>';
+    if (isMn10 && mn10G) {
+      // 상단 상태 상자 — 종이책(일지) + 앱 읽음을 합친 현재 횟수와 앱 읽음 버튼
+      const done = mn10IsDone(day);
+      const app = mn10AppCount(day) >= 1;
+      const statusTxt = done ? ('✓ ' + mn10StatusText(day)) : '아직 읽지 않음';
+      const appLabel = done ? (app ? '앱 읽음 취소 (-1)' : '앱에서도 읽음 (+1)') : '대념처경 완료 체크';
+      h += '<div class="mn10-syncbar' + (done ? ' is-done' : '') + '"><span class="mn10-syncbar__t">' + esc(statusTxt) + '</span>' +
+        '<button type="button" class="btn sm' + (done && !app ? ' primary' : '') + '" data-chant-toggle="mn10">' + appLabel + '</button></div>';
+    }
     let body = '';
     if (stage === 'sangui') body = sanguiHtml();
     else if (stage === 'ogye') body = ogyeHtml();
@@ -2327,10 +2515,23 @@
     else if (stage === 'chuwon') body = chuwonHtml(day);
     else if (stage === 'balwon') body = balwonHtml();
     h += '<div class="chant-body" data-chant-stage="' + stage + '">' + body + '</div>';
-    const doneLabel = stage === 'chuwon' ? '축원 완료' : '이 단계 읽음 완료';
-    const doneActiveLabel = stage === 'chuwon' ? ('✓ 축원 완료 · ' + clockOf(doneAt) + ' (누르면 취소)') : ('✓ 읽음 완료 · ' + clockOf(doneAt) + ' (누르면 취소)');
-    h += '<div class="chant-donebar"><button type="button" class="btn block big' + (doneAt ? ' is-done' : ' primary') + '" data-chant-toggle="' + stage + '">' +
-      (doneAt ? doneActiveLabel : doneLabel) + '</button></div>';
+    if (isMn10 && mn10G) {
+      const done = mn10IsDone(day);
+      const app = mn10AppCount(day) >= 1;
+      if (!done) {
+        h += '<div class="chant-donebar mn10-donebar"><button type="button" class="btn block big primary" data-chant-toggle="mn10">대념처경 완료 체크</button></div>';
+      } else {
+        h += '<div class="chant-donebar mn10-donebar">' +
+          '<div class="mn10-state" role="status">' + esc('✓ ' + mn10StatusText(day)) + '</div>' +
+          '<button type="button" class="btn block big' + (app ? ' is-done' : ' primary') + '" data-chant-toggle="mn10">' + (app ? '앱 읽음 취소 (-1)' : '앱에서도 읽음 (+1)') + '</button>' +
+        '</div>';
+      }
+    } else {
+      const doneLabel = stage === 'chuwon' ? '축원 완료' : '이 단계 읽음 완료';
+      const doneActiveLabel = stage === 'chuwon' ? ('✓ 축원 완료 · ' + clockOf(doneAt) + ' (누르면 취소)') : ('✓ 읽음 완료 · ' + clockOf(doneAt) + ' (누르면 취소)');
+      h += '<div class="chant-donebar"><button type="button" class="btn block big' + (doneAt ? ' is-done' : ' primary') + '" data-chant-toggle="' + stage + '">' +
+        (doneAt ? doneActiveLabel : doneLabel) + '</button></div>';
+    }
     $('chantContent').innerHTML = h;
     if (stage === 'chuwon') renderPrayerChantList();
   }
@@ -2396,7 +2597,10 @@
       else if (isPred) cls += ' is-cycle-pred';
       if (wk === 0) cls += ' is-sun'; else if (wk === 6) cls += ' is-sat';
       let segs = '';
-      for (let k = 0; k < 5; k++) segs += '<i class="' + (getChant(day, STAGE_KEYS[k]) ? 'on' : '') + '"></i>';
+      for (let k = 0; k < 5; k++) {
+        const on = STAGE_KEYS[k] === MN10_STAGE ? mn10IsDone(day) : !!getChant(day, STAGE_KEYS[k]);
+        segs += '<i class="' + (on ? 'on' : '') + '"></i>';
+      }
       let badges = obs.map(function (o) { return '<span class="cal-b cal-b--obs">' + esc(o.short) + '</span>'; }).join('');
       if (mem.length) badges += '<span class="cal-b cal-b--mem">기일</span>';
       if (isCycle) badges += '<span class="cal-b cal-b--cycle">주기</span>';
@@ -2444,6 +2648,13 @@
       }).join('') + '</div>';
     }
     h += '<div class="sub-label">독송 5단계</div><div class="detail-chant">' + STAGES.map(function (s) {
+      if (s.key === MN10_STAGE) {
+        const done = mn10IsDone(day);
+        const total = journalTotal(day);
+        const atM = getChant(day, MN10_STAGE);
+        const small = done ? (total > 0 ? '총 ' + fmtNum(total) + '회' : (atM ? clockOf(atM) : '')) : '';
+        return '<span class="dchip' + (done ? ' is-done' : '') + '">' + (done ? '✓ ' : '') + esc(s.name) + (small ? ' <small>' + esc(small) + '</small>' : '') + '</span>';
+      }
       const at = getChant(day, s.key);
       return '<span class="dchip' + (at ? ' is-done' : '') + '">' + (at ? '✓ ' : '') + esc(s.name) + (at ? ' <small>' + clockOf(at) + '</small>' : '') + '</span>';
     }).join('') + '</div>';
@@ -2646,7 +2857,15 @@
 
   function renderJournalChips() {
     const day = state.editDay;
+    const mnG = mn10Goal();
     $('journalChantChips').innerHTML = STAGES.map(function (s) {
+      if (s.key === MN10_STAGE && mnG) {
+        const done = mn10IsDone(day);
+        const total = journalTotal(day);
+        const txt = done ? (total > 0 ? '✓ ' + fmtNum(total) + '회' : '✓ 읽음') : '–';
+        return '<button type="button" class="jchip' + (done ? ' is-done' : '') + '" data-jchant="' + s.key + '" aria-label="' + esc(s.name) + ' 독송 보기">' +
+          '<span class="jchip__n">' + esc(s.name) + '</span><span class="jchip__s">' + txt + '</span></button>';
+      }
       const at = getChant(day, s.key);
       return '<button type="button" class="jchip' + (at ? ' is-done' : '') + '" data-jchant="' + s.key + '" aria-label="' + esc(s.name) + ' 독송 보기">' +
         '<span class="jchip__n">' + esc(s.name) + '</span><span class="jchip__s">' + (at ? '✓ ' + clockOf(at) : '–') + '</span></button>';
@@ -3046,6 +3265,8 @@
     dirty = false; draftRestored = false;
     persistCache();
     queueSaveDay(state.editDay, saved, col.values);
+    syncMn10AfterJournalSave(state.editDay, col.values);
+    persistCache();
     setSwellLevel(state.editDay, form.swellLevel);
     setBowelStatus(state.editDay, form.bowel);
     setSleepQuality(state.editDay, form.sleepQ);
@@ -3053,6 +3274,7 @@
     $('deleteDayBtn').hidden = false;
     updateDayRatePill();
     updateSaveState();
+    renderJournalChips();
     renderAnalysis();
     renderCalendar();
     renderToday();
@@ -3064,6 +3286,7 @@
     if (!state.days[day]) return;
     if (!window.confirm(C.fmtKoreanDate(day) + ' 기록을 지울까요? 되돌릴 수 없습니다.')) return;
     delete state.days[day];
+    if (mn10Goal()) { setMn10App(day, false); setMn10Stage(day, false); }
     S.clearDraft(day);
     dirty = false; draftRestored = false;
     persistCache();
@@ -3089,7 +3312,7 @@
     if (view === 'today') renderToday();
     if (view === 'chant') renderChantContent();
     if (view === 'calendar') renderCalendar();
-    if (view === 'journal') renderJournalSub();
+    if (view === 'journal') { renderJournalSub(); renderJournalChips(); }
     if (view === 'manage') renderManage();
     $('backTodayWrap').hidden = (view === 'today');
     if (!opts || !opts.noScroll) window.scrollTo(0, 0);
@@ -3129,15 +3352,20 @@
   // ==========================================================================
   function renderChantStats() {
     const today = C.todayStr();
-    const days = Object.keys(state.chant || {}).sort();
+    // 일지에만 대념처경 횟수를 적어 둔 날도 함께 센다(mn10_app 내부 표식은 따로 세지 않는다).
+    const daySet = {};
+    Object.keys(state.chant || {}).forEach(function (d) { daySet[d] = true; });
+    Object.keys(state.days || {}).forEach(function (d) { daySet[d] = true; });
+    const days = Object.keys(daySet).sort();
     let anyDay = 0, fullDay = 0;
     const stageCount = {};
     STAGE_KEYS.forEach(function (k) { stageCount[k] = 0; });
     days.forEach(function (d) {
       if (d === TAG_HIDE_DAY) return;
-      const m = state.chant[d] || {};
       let c = 0;
-      STAGE_KEYS.forEach(function (k) { if (m[k]) { c++; stageCount[k]++; } });
+      STAGE_KEYS.forEach(function (k) {
+        if (k === MN10_STAGE ? mn10IsDone(d) : !!getChant(d, k)) { c++; stageCount[k]++; }
+      });
       if (c > 0) anyDay++;
       if (c === 5) fullDay++;
     });
