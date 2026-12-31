@@ -16,6 +16,12 @@
   const SWELL_LABELS = C.SWELL_LABELS || ['0 없음', '1 약간', '2 중간', '3 심함'];
   const CYCLE_STAGE = '__cycle';
   const SWELL_PREFIX = '__swell_';
+  // 태그 숨김 표식 — sr_chant_logs 표에 숨김 단계(__tag_hide_<태그>)로 저장한다.
+  // 자리(day)는 sr_do_save_chant 의 날짜 허용 범위(2020-01-01~2100-12-31) 안의 가장 낮은 날을 쓴다.
+  const TAG_HIDE_DAY = '2020-01-01';
+  const TAG_HIDE_PREFIX = '__tag_hide_';
+  // 주요사건을 비워 저장할 때 서버로만 보내는 채움 문자 (PostgreSQL btrim 은 공백만 지우므로 통과)
+  const EMPTY_EVENT_TOKEN = '\u200b';
   const BOWEL_CLASS = { '없음': 'none', '딱딱': 'hard', '양호': 'ok', '무름': 'soft', '설사': 'diarrhea' };
   const SAMPLE_MIN = 5;
   const FS_KEY = 'sr_fontsize';
@@ -69,6 +75,7 @@
   let toastTimer = null;
   let lastY = 0;
   let scrollTicking = false;
+  let tagEditMode = false;         // 태그 편집 모드 — 칩에 ×를 띄우고 누르면 그 태그를 지운다
 
   // 동기화 대기열
   let pending = [];
@@ -94,6 +101,10 @@
     if (n == null || n === '' || !isFinite(Number(n))) return '–';
     return Number(n).toLocaleString('ko-KR', { maximumFractionDigits: 2 });
   }
+  // 주요사건 글에서 서버 채움 문자(\u200b)를 지우고 앞뒤 공백을 걷어 낸다.
+  function cleanEventText(s) { return String(s == null ? '' : s).replace(/\u200b/g, '').trim(); }
+  // 서버로 보낼 때는 빈 주요사건을 채움 문자로 바꿔 보낸다(DB의 not null·빈 값 검사 통과용).
+  function toDbEvent(s) { const c = cleanEventText(s); return c === '' ? EMPTY_EVENT_TOKEN : c; }
   function pct(r) { return (r == null || !isFinite(r)) ? '–' : Math.round(r) + '%'; }
   function clockOf(iso) {
     const d = iso ? new Date(iso) : new Date();
@@ -243,6 +254,11 @@
     });
     return state.days[day];
   }
+  // 하루 기록을 서버로 보내는 대기열에 넣는다. 이 기기(state.days)에는 빈 주요사건을 '' 로 두고, 보낼 때만 채움 문자로 바꿔 싣는다.
+  function queueSaveDay(day, entry, values) {
+    const payloadEntry = Object.assign({}, entry, { main_event: toDbEvent(entry.main_event) });
+    enqueue('save_day', { day: day, entry: payloadEntry, values: values || entry.values || {} });
+  }
 
   function enqueue(action, payload) {
     if (state.mode !== 'cloud') return;
@@ -264,6 +280,7 @@
           const prev = state.days[p.day];
           state.days[p.day] = Object.assign({}, p.entry, {
             day: p.day, values: p.values || p.entry.values || {},
+            main_event: cleanEventText(p.entry.main_event),
             created_at: prev ? prev.created_at : (p.entry.created_at || new Date(op.ts).toISOString()),
             updated_at: p.entry.updated_at || new Date(op.ts).toISOString()
           });
@@ -341,7 +358,12 @@
     const res = await rpcRetry('load', {}, state.code, 1);
     state.goals = Array.isArray(res.goals) ? res.goals.slice() : [];
     state.days = {};
-    (res.days || []).forEach(function (d) { if (d && d.day) state.days[d.day] = d; });
+    (res.days || []).forEach(function (d) {
+      if (d && d.day) {
+        if (d.main_event != null) d.main_event = cleanEventText(d.main_event);
+        state.days[d.day] = d;
+      }
+    });
     const hasV2 = Array.isArray(res.chant_logs) && Array.isArray(res.prayer_families) && Array.isArray(res.prayer_people);
     const uploadOps = [];
     if (hasV2) {
@@ -907,7 +929,7 @@
       const r = C.dayRate(state.goals, e);
       rows.push('<div class="kv-row"><dt>수행 목표</dt><dd>' + (r == null ? '' : '<span class="rate-pill' + (r >= 100 ? ' is-done' : '') + '">달성률 ' + Math.round(r) + '%</span>') + goalHtml + '</dd></div>');
     }
-    kv('주요사건', escBr(e.main_event || ''));
+    kv('주요사건', escBr(cleanEventText(e.main_event)));
     if (e.event_tags && e.event_tags.length) kv('태그', e.event_tags.map(function (t) { return '#' + esc(t); }).join(' '));
     if (e.mood) kv('기분', esc(e.mood));
     if (e.condition) kv('컨디션', esc(e.condition));
@@ -1536,12 +1558,12 @@
     return {
       day: day, mainEvent: '', tags: [], mood: '', condition: '',
       painLevel: 0, painParts: [], swellLevel: 0, bowel: null, sleepQ: null, stress: null, medTaken: false, medMemo: '',
-      sleep: '', caffeine: 0, times: [], placeChip: '', placeOther: '', values: {}
+      sleep: '', caffeine: '', times: [], placeChip: '', placeOther: '', values: {}
     };
   }
   function formFromEntry(e) {
     const f = blankForm(e.day);
-    f.mainEvent = e.main_event || '';
+    f.mainEvent = cleanEventText(e.main_event);
     f.tags = Array.isArray(e.event_tags) ? e.event_tags.slice() : [];
     f.mood = e.mood || '';
     f.condition = e.condition || '';
@@ -1550,7 +1572,7 @@
     f.medTaken = !!e.med_taken;
     f.medMemo = e.med_memo || '';
     f.sleep = e.sleep_hours == null ? '' : String(e.sleep_hours);
-    f.caffeine = e.caffeine_cups == null ? 0 : (Number(e.caffeine_cups) || 0);
+    f.caffeine = (e.caffeine_cups == null || e.caffeine_cups === '') ? '' : String(e.caffeine_cups);
     f.times = Array.isArray(e.times) ? e.times.slice() : [];
     const place = e.place || '';
     if (PLACE_PRESET.indexOf(place) >= 0) { f.placeChip = place; f.placeOther = ''; }
@@ -1570,7 +1592,7 @@
     const anyVal = Object.keys(vals).some(function (k) { return Number(vals[k]) > 0; });
     return !!(String(e.main_event || '').trim() || (e.event_tags && e.event_tags.length) || e.mood || e.condition ||
       Number(e.pain_level) > 0 || (e.pain_parts && e.pain_parts.length) || e.med_taken || e.med_memo ||
-      (e.sleep_hours != null && e.sleep_hours !== '') || Number(e.caffeine_cups) > 0 ||
+      (e.sleep_hours != null && e.sleep_hours !== '') || (e.caffeine_cups != null && e.caffeine_cups !== '') ||
       (e.times && e.times.length) || e.place || anyVal || Number(d.swell) > 0 || !!d.bowel || !!d.sleepQ || !!d.stress);
   }
   function formFromDraft(d) {
@@ -1632,6 +1654,7 @@
   function loadDay(day) {
     if (dirty && form && state.editDay !== day) flushDraft();
     state.editDay = day;
+    tagEditMode = false;
     const entry = state.days[day];
     const draft = S.loadDraft(day);
     form = null;
@@ -1678,7 +1701,6 @@
     $('nextDay').disabled = state.editDay >= today;
 
     $('fEvent').value = form.mainEvent;
-    $('fEventErr').hidden = true;
 
     renderTagChips();
     renderPainChips();
@@ -1697,7 +1719,7 @@
     $('medTaken').checked = !!form.medTaken;
     $('medMemo').value = form.medMemo;
     $('sleepHours').value = form.sleep;
-    $('caffVal').textContent = form.caffeine + '잔';
+    $('caffeineCups').value = form.caffeine;
     $('placeOther').value = form.placeOther;
 
     renderGoalInputs();
@@ -1729,13 +1751,50 @@
   }
 
   // ---------- 태그 칩 ----------
+  // 숨김 표식(day=TAG_HIDE_DAY, stage='__tag_hide_<태그>')이 있는 태그는 목록에서 빠진다.
+  function hiddenTagSet() {
+    const set = {};
+    const m = state.chant && state.chant[TAG_HIDE_DAY];
+    if (m) Object.keys(m).forEach(function (k) {
+      if (k.indexOf(TAG_HIDE_PREFIX) === 0) {
+        const t = k.slice(TAG_HIDE_PREFIX.length);
+        if (t) set[t] = true;
+      }
+    });
+    return set;
+  }
+  function setTagHidden(t, hidden) {
+    const stage = TAG_HIDE_PREFIX + t;
+    if (hidden) {
+      if (getChant(TAG_HIDE_DAY, stage)) return;
+      const at = nowIso();
+      (state.chant[TAG_HIDE_DAY] = state.chant[TAG_HIDE_DAY] || {})[stage] = at;
+      enqueue('save_chant', { day: TAG_HIDE_DAY, stage: stage, done: true, done_at: at });
+    } else {
+      if (!getChant(TAG_HIDE_DAY, stage)) return;
+      delete state.chant[TAG_HIDE_DAY][stage];
+      if (!Object.keys(state.chant[TAG_HIDE_DAY]).length) delete state.chant[TAG_HIDE_DAY];
+      enqueue('save_chant', { day: TAG_HIDE_DAY, stage: stage, done: false });
+    }
+    persistCache();
+  }
+  // 이 태그가 붙어 있는 과거 기록 일수
+  function tagUsageCount(t) {
+    let n = 0;
+    Object.keys(state.days).forEach(function (d) {
+      const tags = state.days[d] && state.days[d].event_tags;
+      if (Array.isArray(tags) && tags.indexOf(t) >= 0) n++;
+    });
+    return n;
+  }
   function tagOptions() {
-    const list = TAGS_PRESET.slice();
+    const hidden = hiddenTagSet();
+    const list = TAGS_PRESET.filter(function (t) { return !hidden[t]; });
     form.tags.forEach(function (t) { if (list.indexOf(t) < 0) list.push(t); });
     const counts = {};
     Object.keys(state.days).forEach(function (d) {
       (state.days[d].event_tags || []).forEach(function (t) {
-        if (t && list.indexOf(t) < 0) counts[t] = (counts[t] || 0) + 1;
+        if (t && !hidden[t] && list.indexOf(t) < 0) counts[t] = (counts[t] || 0) + 1;
       });
     });
     Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).forEach(function (t) {
@@ -1744,9 +1803,58 @@
     return list;
   }
   function renderTagChips() {
-    $('tagChips').innerHTML = tagOptions().map(function (t) {
-      return '<button type="button" class="chip" data-tag="' + esc(t) + '" aria-pressed="' + (form.tags.indexOf(t) >= 0) + '">' + esc(t) + '</button>';
+    const ed = $('tagEditBtn');
+    if (ed) {
+      ed.setAttribute('aria-pressed', tagEditMode ? 'true' : 'false');
+      ed.textContent = tagEditMode ? '완료' : '편집';
+    }
+    const box = $('tagChips');
+    if (!box) return;
+    if (!form) { box.innerHTML = ''; return; }
+    box.innerHTML = tagOptions().map(function (t) {
+      const on = form.tags.indexOf(t) >= 0;
+      if (tagEditMode) {
+        return '<button type="button" class="chip tag-del-chip' + (on ? ' is-sel' : '') + '" data-tag="' + esc(t) + '" aria-label="' + esc(t) + ' 태그 삭제"><span class="tag-del-chip__t">' + esc(t) + '</span><span class="tag-del-chip__x" aria-hidden="true">×</span></button>';
+      }
+      return '<button type="button" class="chip" data-tag="' + esc(t) + '" aria-pressed="' + on + '">' + esc(t) + '</button>';
     }).join('');
+  }
+  // 편집 모드에서 태그 하나를 지운다 — 목록에서 숨기고(모든 기기) 과거 기록 모두에서도 뺀다.
+  function deleteTagEverywhere(t) {
+    if (!t) return;
+    const cnt = tagUsageCount(t);
+    const msg = '"' + t + '" 태그를 삭제할까요?\n\n' +
+      (cnt ? '목록에서 지워지고, 과거 ' + cnt + '일 기록에서도 이 태그가 삭제됩니다. (되돌릴 수 없음)' : '목록에서 지워집니다.');
+    if (!window.confirm(msg)) return;
+    if (form) {
+      const i = form.tags.indexOf(t);
+      if (i >= 0) form.tags.splice(i, 1);
+    }
+    const affected = [];
+    Object.keys(state.days).sort().forEach(function (d) {
+      const prev = state.days[d];
+      const tags = prev && prev.event_tags;
+      if (!Array.isArray(tags) || tags.indexOf(t) < 0) return;
+      affected.push(d);
+      const copy = Object.assign({}, prev, { event_tags: tags.filter(function (x) { return x !== t; }) });
+      copy.main_event = cleanEventText(copy.main_event);
+      const saved = applyLocalSaveDay(d, copy, prev.values || {});
+      queueSaveDay(d, saved, saved.values || {});
+      if (d === state.editDay && form && dirty) {
+        // 지금 쓰던 날이면 다른 입력 칸은 그대로 둔 채 초안만 다시 적는다(방금 정리한 기록보다 초안이 새롭도록).
+        flushDraft();
+        const savedTs = Date.parse(saved.updated_at || '') || Date.now();
+        const dr = S.loadDraft(d);
+        if (dr && (dr.ts || 0) <= savedTs) { dr.ts = savedTs + 1; S.saveDraft(d, dr); }
+      }
+    });
+    setTagHidden(t, true);
+    renderTagChips();
+    if (dirty) updateSaveState();
+    renderToday();
+    renderCalendar();
+    if (state.jtab === 'analysis') renderAnalysis();
+    toast('"' + t + '" 태그를 삭제했습니다.' + (affected.length ? ' (기록 ' + affected.length + '일 정리)' : ''));
   }
   function renderPainChips() {
     const opts = S.PAIN_PARTS.slice();
@@ -1971,7 +2079,7 @@
   // ==========================================================================
   function collectForm() {
     const e = {
-      main_event: ($('fEvent').value || '').trim(),
+      main_event: cleanEventText($('fEvent').value),
       event_tags: form.tags.slice(),
       mood: form.mood || '',
       condition: form.condition || '',
@@ -1980,7 +2088,7 @@
       med_taken: !!$('medTaken').checked,
       med_memo: ($('medMemo').value || '').trim(),
       sleep_hours: null,
-      caffeine_cups: form.caffeine || 0,
+      caffeine_cups: null,
       times: form.times.slice(),
       place: '',
       weather: (weatherState.data && weatherState.data.ok) ? weatherState.data : { ok: false }
@@ -1989,6 +2097,8 @@
     if (po && e.pain_parts.indexOf(po) < 0) e.pain_parts.push(po);
     const sl = ($('sleepHours').value || '').trim();
     if (sl !== '') e.sleep_hours = Number(sl);
+    const cf = ($('caffeineCups').value || '').trim();
+    if (cf !== '') e.caffeine_cups = Number(cf);
     if (form.placeChip === '기타') e.place = (($('placeOther').value || '').trim() || '기타');
     else e.place = form.placeChip || '';
 
@@ -2004,21 +2114,17 @@
   }
 
   function saveEntry() {
-    const evText = ($('fEvent').value || '').trim();
-    if (!evText) {
-      $('fEventErr').hidden = false;
-      $('fEvent').focus();
-      toast('주요사건을 꼭 적어 주세요.');
-      return;
-    }
-    $('fEventErr').hidden = true;
     const sleepRaw = ($('sleepHours').value || '').trim();
     if (sleepRaw !== '') {
       const sv = Number(sleepRaw);
       if (!isFinite(sv) || sv < 0 || sv > 24) { toast('수면 시간은 0~24 사이 숫자로 적어 주세요.'); $('sleepHours').focus(); return; }
     }
+    const caffRaw = ($('caffeineCups').value || '').trim();
+    if (caffRaw !== '') {
+      const cv = Number(caffRaw);
+      if (!/^\d+$/.test(caffRaw) || !isFinite(cv) || cv < 0 || cv > 50) { toast('카페인 잔 수는 0~50 사이 정수로 적어 주세요.'); $('caffeineCups').focus(); return; }
+    }
     const col = collectForm();
-    if (!col.e.main_event) { $('fEventErr').hidden = false; $('fEvent').focus(); return; }
     const entry = Object.assign({ day: state.editDay }, col.e, { values: col.values });
     const saved = applyLocalSaveDay(state.editDay, entry, col.values);
     S.clearDraft(state.editDay);
@@ -2026,7 +2132,7 @@
     form.values = col.values;
     dirty = false; draftRestored = false;
     persistCache();
-    enqueue('save_day', { day: state.editDay, entry: saved, values: col.values });
+    queueSaveDay(state.editDay, saved, col.values);
     setSwellLevel(state.editDay, form.swellLevel);
     setBowelStatus(state.editDay, form.bowel);
     setSleepQuality(state.editDay, form.sleepQ);
@@ -2113,6 +2219,7 @@
     const stageCount = {};
     STAGE_KEYS.forEach(function (k) { stageCount[k] = 0; });
     days.forEach(function (d) {
+      if (d === TAG_HIDE_DAY) return;
       const m = state.chant[d] || {};
       let c = 0;
       STAGE_KEYS.forEach(function (k) { if (m[k]) { c++; stageCount[k]++; } });
@@ -2255,7 +2362,7 @@
           '<span class="rec-date">' + esc(C.fmtMDD(d.day)) + ' (' + esc(C.weekdayName(d.day)) + ')</span>' +
           '<span class="rate-pill">' + pct(d.rate) + '</span>' +
         '</span>' +
-        '<span class="rec-event">' + esc(ev) + '</span>' +
+        (ev ? '<span class="rec-event">' + esc(ev) + '</span>' : '<span class="rec-event rec-event--none">주요사건 없음</span>') +
         tags +
       '</button>';
     }).join('') + '</div>';
@@ -2971,7 +3078,10 @@
 
   // ---------- 기록 백업 (기록·목표 JSON) ----------
   function exportData() {
-    const days = Object.keys(state.days).sort().map(function (d) { return state.days[d]; });
+    const days = Object.keys(state.days).sort().map(function (d) {
+      const e = state.days[d];
+      return Object.assign({}, e, { main_event: cleanEventText(e.main_event) });
+    });
     const payload = { app: 'sr-practice', version: 1, exported_at: nowIso(), goals: state.goals, days: days };
     downloadBlob('수행일지_백업_' + C.todayStr() + '.json', JSON.stringify(payload, null, 2), 'application/json');
     toast('JSON 파일로 내보냈습니다.');
@@ -2997,7 +3107,7 @@
       ds[d.day] = Object.assign({
         event_tags: [], mood: '', condition: '', pain_level: 0, pain_parts: [], med_taken: false, med_memo: '',
         sleep_hours: null, caffeine_cups: null, times: [], place: '', weather: {}, values: {}
-      }, d, { day: d.day, updated_at: now, created_at: d.created_at || now });
+      }, d, { day: d.day, main_event: cleanEventText(d.main_event), updated_at: now, created_at: d.created_at || now });
     });
     return { goals: gs, days: ds };
   }
@@ -3014,7 +3124,10 @@
       try {
         if (state.mode === 'cloud') {
           setBusy($('importBtn'), true, '가져오는 중…');
-          await apiDirect('import_all', { goals: data.goals, days: data.days }, null, 1);
+          const dbDays = data.days.map(function (d) {
+            return Object.assign({}, d, { main_event: toDbEvent(d && d.main_event) });
+          });
+          await apiDirect('import_all', { goals: data.goals, days: dbDays }, null, 1);
           await cloudLoad({ keepView: true });
           setBusy($('importBtn'), false);
           state.editDay = C.todayStr();
@@ -3282,17 +3395,21 @@
     // ----- 주요사건 -----
     $('fEvent').addEventListener('input', function () {
       form.mainEvent = $('fEvent').value;
-      if (form.mainEvent.trim()) $('fEventErr').hidden = true;
       markDirty();
     });
     $('tagChips').addEventListener('click', function (e) {
       const b = e.target.closest('[data-tag]');
       if (!b) return;
       const t = b.getAttribute('data-tag');
+      if (tagEditMode) { deleteTagEverywhere(t); return; }
       const i = form.tags.indexOf(t);
       if (i >= 0) form.tags.splice(i, 1); else form.tags.push(t);
       b.setAttribute('aria-pressed', i >= 0 ? 'false' : 'true');
       markDirty();
+    });
+    $('tagEditBtn').addEventListener('click', function () {
+      tagEditMode = !tagEditMode;
+      renderTagChips();
     });
     $('tagAddBtn').addEventListener('click', function () {
       const row = $('tagAddRow');
@@ -3303,6 +3420,8 @@
       const t = ($('tagAddInput').value || '').trim().slice(0, 16);
       if (!t) { $('tagAddInput').focus(); return; }
       if (form.tags.indexOf(t) < 0) form.tags.push(t);
+      // 전에 지웠던 태그 이름을 다시 적으면 숨김 표식을 풀어 목록에 다시 나오게 한다.
+      if (hiddenTagSet()[t]) setTagHidden(t, false);
       $('tagAddInput').value = '';
       $('tagAddRow').hidden = true;
       renderTagChips();
@@ -3388,15 +3507,9 @@
     $('medTaken').addEventListener('change', function () { form.medTaken = $('medTaken').checked; markDirty(); });
     $('medMemo').addEventListener('input', function () { form.medMemo = $('medMemo').value; markDirty(); });
 
-    // ----- 수면·카페인 -----
+    // ----- 수면·카페인 (같은 크기의 숫자 입력 칸) -----
     $('sleepHours').addEventListener('input', function () { form.sleep = $('sleepHours').value; markDirty(); });
-    function setCaffeine(n) {
-      form.caffeine = Math.max(0, Math.min(50, n));
-      $('caffVal').textContent = form.caffeine + '잔';
-      markDirty();
-    }
-    $('caffMinus').addEventListener('click', function () { setCaffeine(form.caffeine - 1); });
-    $('caffPlus').addEventListener('click', function () { setCaffeine(form.caffeine + 1); });
+    $('caffeineCups').addEventListener('input', function () { form.caffeine = $('caffeineCups').value; markDirty(); });
 
     // ----- 시간대·장소 -----
     $('timeChips').addEventListener('click', function (e) {

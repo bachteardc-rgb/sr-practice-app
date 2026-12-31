@@ -64,7 +64,7 @@ create index if not exists sr_goals_sort_idx on public.sr_goals (active, sort_or
 -- 하루 1장 기록
 create table if not exists public.sr_days (
   day           date primary key,
-  main_event    text not null,                       -- 주요사건(필수)
+  main_event    text not null,                       -- 주요사건(앱에서는 선택 — 비우면 앱이 채움 문자 U+200B 를 보내 채움)
   event_tags    jsonb not null default '[]'::jsonb,  -- ["법회","외출"] 등 태그 배열
   mood          text not null default '',            -- 평온 / 기쁨 / 산만 / 졸림 / 불안 / 짜증
   condition     text not null default '',            -- 좋음 / 보통 / 피곤 / 아픔
@@ -371,8 +371,9 @@ begin
     perform public.sr_fail('기록 내용이 올바르지 않습니다.', 'VALID');
   end if;
 
+  -- 주요사건은 앱에서 선택 항목이다. 앱은 빈 값을 U+200B(제로 폭 공백)로 채워 보내므로
+  -- PostgreSQL btrim(공백만 지움)을 통과한다. (v21부터 빈 주요사건 검사 없음)
   v_event := btrim(left(coalesce(e->>'main_event', ''), 2000));
-  if v_event = '' then perform public.sr_fail('주요사건을 적어 주세요.', 'VALID'); end if;
 
   v_mood := btrim(coalesce(e->>'mood', ''));
   if v_mood <> '' and v_mood not in ('평온', '기쁨', '산만', '졸림', '불안', '짜증') then

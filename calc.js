@@ -667,7 +667,7 @@
     entries.forEach(function (e) {
       const rate = dayRate(goals, e);
       if (rate == null) return;
-      list.push({ day: e.day, rate: rate, main_event: e.main_event || '', event_tags: Array.isArray(e.event_tags) ? e.event_tags : [] });
+      list.push({ day: e.day, rate: rate, main_event: String(e.main_event || '').replace(/\u200b/g, '').trim(), event_tags: Array.isArray(e.event_tags) ? e.event_tags : [] });
     });
     list.sort(function (a, b) { return a.rate - b.rate || (a.day < b.day ? -1 : 1); });
     return list.slice(0, lim);

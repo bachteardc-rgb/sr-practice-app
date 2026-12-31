@@ -6,7 +6,7 @@
   <title>수행일지</title>
   <meta name="description" content="개인용 수행일지 — 하루 한 장의 수행 기록, 독송 다섯 단계, 불교 재일·기일 달력, 축원카드와 발원문을 담았습니다.">
   <meta name="theme-color" content="#F2F6F2">
-  <link rel="manifest" href="manifest.webmanifest?v=20">
+  <link rel="manifest" href="manifest.webmanifest?v=21">
   <link rel="icon" type="image/x-icon" href="favicon.ico?v=3">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png?v=3">
   <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=3">
@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png?v=3">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="수행일지">
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=21">
   <script>window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });</script>
 </head>
 <body>
@@ -140,14 +140,13 @@
         <p class="hint" id="goalEmptyHint" hidden>적용되는 목표가 없습니다. <button type="button" class="link-btn" id="goSettingsLink">관리에서 목표 추가</button></p>
       </section>
 
-      <!-- 주요사건 -->
+      <!-- 주요사건 (선택) -->
       <section class="card">
         <div class="card__head">
-          <h2>주요사건 <span class="req">필수</span></h2>
+          <h2>주요사건 <span class="opt">선택</span></h2>
         </div>
-        <label class="sr-only" for="fEvent">주요사건</label>
-        <textarea id="fEvent" maxlength="2000" placeholder="오늘 있었던 일을 적어 주세요. (꼭 적어야 저장됩니다)"></textarea>
-        <p class="field-error" id="fEventErr" hidden>주요사건을 꼭 적어 주세요.</p>
+        <label class="sr-only" for="fEvent">주요사건 (선택)</label>
+        <textarea id="fEvent" maxlength="2000" placeholder="오늘 있었던 일을 적어 주세요. (비워 두어도 저장됩니다)"></textarea>
         <div class="sub-label">태그 (여러 개 선택)</div>
         <div class="chips cols-3" id="tagChips"></div>
         <div class="inline-add" id="tagAddRow" hidden>
@@ -155,7 +154,10 @@
           <input type="text" id="tagAddInput" maxlength="16" placeholder="새 태그 (예: 수행회)" autocomplete="off">
           <button type="button" class="btn" id="tagAddConfirm">추가</button>
         </div>
-        <button type="button" class="btn ghost sm" id="tagAddBtn">＋ 태그 추가</button>
+        <div class="tag-actions">
+          <button type="button" class="btn ghost sm" id="tagAddBtn">＋ 태그 추가</button>
+          <button type="button" class="btn ghost sm" id="tagEditBtn" aria-pressed="false">편집</button>
+        </div>
       </section>
 
       <!-- 기분·컨디션 -->
@@ -223,18 +225,14 @@
       <!-- 수면·카페인·스트레스 -->
       <section class="card">
         <h2>수면·카페인·스트레스</h2>
-        <div class="two-col">
+        <div class="two-col sleep-caff-grid">
           <div>
             <label class="sub-label" for="sleepHours">수면 (시간)</label>
             <input type="number" id="sleepHours" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 6.5">
           </div>
           <div>
-            <div class="sub-label" id="caffLabel">카페인 (잔)</div>
-            <div class="stepper" role="group" aria-labelledby="caffLabel">
-              <button type="button" class="step-btn" id="caffMinus" aria-label="한 잔 줄이기">−</button>
-              <output class="stepper__val" id="caffVal">0잔</output>
-              <button type="button" class="step-btn" id="caffPlus" aria-label="한 잔 늘리기">＋</button>
-            </div>
+            <label class="sub-label" for="caffeineCups" id="caffLabel">카페인 (잔)</label>
+            <input type="number" id="caffeineCups" inputmode="numeric" min="0" max="50" step="1" placeholder="예: 0">
           </div>
         </div>
         <div class="sub-label scale-label"><span>수면 질</span><span class="scale-legend">1 매우 나쁨 ~ 5 매우 좋음</span></div>
@@ -554,8 +552,8 @@
 <script src="data/mn10.js"></script>
 <script src="data/sutras.js?v=16"></script>
 <script src="data/chants.js?v=16"></script>
-<script src="calc.js?v=20"></script>
+<script src="calc.js?v=21"></script>
 <script src="store.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>

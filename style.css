@@ -117,6 +117,7 @@ html[data-fs="150"] .card { padding: 12px; }
 .sub-label { display: block; font-size: .875rem; font-weight: 700; color: var(--muted); margin: 12px 0 6px; }
 .sub-label:first-child { margin-top: 0; }
 .req { font-family: var(--sans); font-size: .875rem; font-weight: 700; color: var(--accent-2); background: var(--accent-soft); border-radius: 8px; padding: 1px 6px; margin-left: 4px; vertical-align: middle; }
+.opt { font-family: var(--sans); font-size: .875rem; font-weight: 700; color: var(--muted); background: #EDF1EE; border-radius: 8px; padding: 1px 6px; margin-left: 4px; vertical-align: middle; }
 .field-error { color: var(--bad); font-size: .9rem; font-weight: 600; margin: 6px 0 0; }
 
 /* ---------- 입력 칸 ---------- */
@@ -308,9 +309,21 @@ html[data-fs="150"] .scale-legend { font-size: .78rem; }
 /* ---------- 그 밖의 입력 ---------- */
 .two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; margin-top: 10px; }
 .two-col > div { min-width: 0; }
+/* 수면 (시간) · 카페인 (잔): 같은 너비·높이의 숫자 입력 칸 한 쌍 */
+.sleep-caff-grid input[type="number"] { width: 100%; }
 .inline-add { display: flex; gap: 8px; margin-top: 8px; }
 .inline-add input { flex: 1 1 0; min-width: 0; }
 .inline-add .btn { flex: 0 0 auto; }
+/* 태그 추가·편집 버튼 한 줄 */
+.tag-actions { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.tag-actions .btn.ghost.sm { flex: 0 0 auto; }
+#tagEditBtn[aria-pressed="true"] { color: var(--bad); text-decoration: none; border-bottom: 1.5px solid var(--bad); border-radius: 0; }
+/* 태그 편집 모드 칩 — 누르면 그 태그를 목록과 지난 기록 모두에서 지운다 */
+.tag-del-chip { gap: 4px; padding: 6px 6px 6px 8px; border-style: dashed; border-color: #D9B4B1; color: #7A3B37; background: #FFF9F8; }
+.tag-del-chip.is-sel { border-style: solid; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-2); }
+.tag-del-chip__t { min-width: 0; overflow-wrap: anywhere; }
+.tag-del-chip__x { flex: 0 0 auto; font-size: 1.2rem; font-weight: 800; line-height: 1; color: var(--bad); }
+html[data-fs="150"] .tag-del-chip { font-size: .88rem; padding-left: 5px; padding-right: 4px; }
 #painOther, #medMemo, #placeOther { margin-top: 8px; }
 #placeOtherWrap { margin-top: 8px; }
 #placeOtherWrap input { margin-top: 0; }
@@ -320,14 +333,6 @@ html[data-fs="150"] .scale-legend { font-size: .78rem; }
   font-size: 1rem; font-weight: 600; cursor: pointer;
 }
 .check-row input { width: 24px; height: 24px; min-height: 0; padding: 0; margin: 0; accent-color: var(--accent); flex: 0 0 24px; }
-.stepper { display: flex; align-items: center; gap: 6px; }
-.stepper .step-btn { flex: 0 0 46px; }
-.stepper__val {
-  flex: 1 1 0; min-width: 0; min-height: 48px;
-  display: flex; align-items: center; justify-content: center;
-  border: 1.5px solid var(--line); border-radius: 12px; background: #FFFFFF;
-  font-weight: 700; font-variant-numeric: tabular-nums;
-}
 
 /* ---------- 저장 ---------- */
 .save-box { margin: 4px 0 8px; display: grid; gap: 10px; }
@@ -347,6 +352,7 @@ html[data-fs="150"] .scale-legend { font-size: .78rem; }
 .rec-item__top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .rec-date { font-weight: 700; font-variant-numeric: tabular-nums; }
 .rec-event { display: block; margin: 6px 0 4px; font-size: .98rem; line-height: 1.5; }
+.rec-event--none { color: var(--muted); font-weight: 500; }
 .rec-meta { display: block; font-size: .875rem; color: var(--muted); line-height: 1.5; }
 .rec-empty { color: var(--muted); text-align: center; padding: 28px 8px; }
 
