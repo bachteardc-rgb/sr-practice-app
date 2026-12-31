@@ -81,9 +81,10 @@
   let flushing = false;
   let flushTimer = null;
 
-  // 축원카드 인라인 편집 상태 (한 번에 1장만)
-  // { tab:'alive'|'memorial', mode:'new'|'edit', familyId, address, bokwi, rows:[{id,date,name,relation}], error }
-  let prayerEdit = null;
+  // 축원카드 모드 상태 (v27) — 보기(null)·추가·일괄 수정·일괄 삭제
+  // { mode:'add'|'edit', tab, cards:[{tab,mode,familyId,address,bokwi,rows,deletedIds,error}] }
+  // { mode:'delete', tab, selected:{familyId:true} }
+  let prayerUi = null;
 
   // 축원 모달 상태
   let editingFamilyId = null;
@@ -1450,13 +1451,21 @@
     return isMem ? '영가 축원' : '축원 가족';
   }
 
-  // ---------- 축원카드 보기 모드 ----------
-  function prayerCardHtml(f, day, tab) {
+  // ---------- 축원카드 보기 모드 (v27) ----------
+  // opts.select(삭제 모드)면 카드 맨 앞에 동그란 체크를 그린다. 카드마다 수정·삭제 버튼은 두지 않는다.
+  function prayerCardHtml(f, day, tab, opts) {
     const isMem = tab === 'memorial';
     const ppl = peopleForTab(f.id, tab);
     const memToday = isMem ? memorialPeopleOn(day).map(function (m) { return m.id; }) : [];
     const title = f.address || f.family_name;
-    let h = '<article class="prayer-card prayer-card--' + (isMem ? 'mem' : 'alive') + '" data-pfam="' + esc(f.id) + '">';
+    const sel = !!(opts && opts.select);
+    const checked = !!(sel && opts.checked);
+    let h = '<article class="prayer-card prayer-card--' + (isMem ? 'mem' : 'alive') +
+      (sel ? (' prayer-card--select' + (checked ? ' is-selected' : '')) : '') +
+      '" data-pfam="' + esc(f.id) + '"' +
+      (sel ? (' role="checkbox" tabindex="0" aria-checked="' + (checked ? 'true' : 'false') + '" data-pdel-card="' + esc(f.id) + '" aria-label="' + esc(title) + ' 카드 선택"') : '') + '>';
+    if (sel) h += '<span class="prayer-del-check" aria-hidden="true"></span>';
+    h += '<div class="prayer-card__body">';
     h += '<div class="prayer-card__head"><div class="prayer-card__addr">' + esc(title) + '</div>';
     if (isMem) {
       const bokwi = famBokwi(f);
@@ -1479,18 +1488,22 @@
         '</li>';
       }).join('') + '</ul>';
     }
-    h += '<div class="btn-row prayer-card__actions">' +
-      '<button type="button" class="btn" data-pcard-edit="' + esc(f.id) + '">수정</button>' +
-      '<button type="button" class="btn danger" data-pcard-del="' + esc(f.id) + '">삭제</button></div>';
-    h += '</article>';
+    h += '</div></article>';
     return h;
   }
 
-  // ---------- 축원카드 인라인 편집 모드 ----------
+  // ---------- 축원카드 모드 상태 (v27) ----------
+  // prayerUi = null(보기) | { mode:'add', tab, cards:[card] }
+  //          | { mode:'edit', tab, cards:[card,...] }  ← 현재 탭 모든 카드를 한꺼번에 수정
+  //          | { mode:'delete', tab, selected:{familyId:true} }
+  function currentPrayerTab() { return state.chantPrayerTab === 'memorial' ? 'memorial' : 'alive'; }
+  function prayerTabWord(tab) { return tab === 'memorial' ? '영가' : '생축'; }
+
+  // ---------- 축원카드 인라인 편집 카드 ----------
   function newPrayerEdit(tab, f) {
     const isMem = tab === 'memorial';
     const e = {
-      tab: tab, mode: f ? 'edit' : 'new', familyId: f ? f.id : null,
+      tab: tab, mode: f ? 'edit' : 'add', familyId: f ? f.id : null,
       address: f ? (f.address || '') : '',
       bokwi: (isMem && f) ? famBokwi(f) : '',
       rows: [], deletedIds: [], error: ''
@@ -1523,98 +1536,143 @@
       '<input type="text" class="pce-in pce-in--name" data-pe-key="name" maxlength="30" placeholder="가족 이름" aria-label="' + no + '번째 줄 가족 이름" autocomplete="off" value="' + esc(r.name) + '">' +
       del + '</div>';
   }
-  function prayerEditCardHtml() {
-    const e = prayerEdit;
+  function prayerCardEl(idx) {
+    const box = $('prayerList');
+    if (!box) return null;
+    return box.querySelector('.prayer-card--edit[data-pedit-idx="' + idx + '"]');
+  }
+  function prayerEditCardHtml(e, idx) {
     if (!e) return '';
     const isMem = e.tab === 'memorial';
-    let h = '<article class="prayer-card prayer-card--edit prayer-card--' + (isMem ? 'mem' : 'alive') + '" data-pedit="' + e.tab + '">';
-    h += '<div class="pce-head">' + (isMem ? '영가 카드' : '생축 카드') + (e.mode === 'edit' ? ' 수정' : ' 추가') + '</div>';
-    h += '<label class="sr-only" for="pceAddress">주소</label>';
-    h += '<input type="text" id="pceAddress" class="pce-in pce-addr" data-pe-field="address" maxlength="100" placeholder="' + (isMem ? '주소 (비워도 됨)' : '주소') + '" autocomplete="off" value="' + esc(e.address) + '">';
+    let h = '<article class="prayer-card prayer-card--edit prayer-card--' + (isMem ? 'mem' : 'alive') + '" data-pedit-idx="' + idx + '"' +
+      (e.familyId ? (' data-pedit-family="' + esc(e.familyId) + '"') : '') + '>';
+    h += '<div class="pce-head">' + (isMem ? '영가' : '생축') + ' 카드 ' + (e.mode === 'edit' ? '수정' : '추가') + '</div>';
+    h += '<label class="sr-only" for="pceAddress' + idx + '">주소</label>';
+    h += '<input type="text" id="pceAddress' + idx + '" class="pce-in pce-addr" data-pe-field="address" maxlength="100" placeholder="' + (isMem ? '주소 (비워도 됨)' : '주소') + '" autocomplete="off" value="' + esc(e.address) + '">';
     if (isMem) {
-      h += '<label class="sr-only" for="pceBokwi">복위자 정보</label>';
-      h += '<input type="text" id="pceBokwi" class="pce-in pce-bokwi" data-pe-field="bokwi" maxlength="180" placeholder="복위자 정보 (예: 복위자 홍길동)" autocomplete="off" value="' + esc(e.bokwi) + '">';
+      h += '<label class="sr-only" for="pceBokwi' + idx + '">복위자 정보</label>';
+      h += '<input type="text" id="pceBokwi' + idx + '" class="pce-in pce-bokwi" data-pe-field="bokwi" maxlength="180" placeholder="복위자 정보 (예: 복위자 홍길동)" autocomplete="off" value="' + esc(e.bokwi) + '">';
     }
     h += '<p class="pce-hint">' + (isMem ? '기일 연도 없이 01.12 · 음력 기본(양력 "양 01.12") · "영가"는 자동 붙음' : '음력 기본 · 양력은 "양 1980.12.03" · 연도 생략 가능') + '</p>';
     h += '<div class="pce-rows" data-pe-rows>' + e.rows.map(function (r, i) { return pceRowHtml(e.tab, r, i); }).join('') + '</div>';
     h += '<button type="button" class="btn sm block pce-addrow" data-pe-addrow>＋ 줄 추가</button>';
-    h += '<p class="field-error" id="pceError"' + (e.error ? '' : ' hidden') + '>' + esc(e.error || '') + '</p>';
-    h += '<div class="btn-row pce-actions"><button type="button" class="btn" data-pe-cancel>취소</button><button type="button" class="btn primary" data-pe-save>저장</button></div>';
+    h += '<p class="field-error" data-pe-error' + (e.error ? '' : ' hidden') + '>' + esc(e.error || '') + '</p>';
     h += '</article>';
     return h;
   }
-  function renderPrayerEditRows(focusLast) {
-    const box = $('prayerList');
-    if (!box || !prayerEdit) return;
-    const rowsEl = box.querySelector('[data-pe-rows]');
+  function renderPrayerEditRows(idx, focusLast) {
+    const cardEl = prayerCardEl(idx);
+    if (!cardEl || !prayerUi || !prayerUi.cards[idx]) return;
+    const e = prayerUi.cards[idx];
+    const rowsEl = cardEl.querySelector('[data-pe-rows]');
     if (!rowsEl) return;
-    rowsEl.innerHTML = prayerEdit.rows.map(function (r, i) { return pceRowHtml(prayerEdit.tab, r, i); }).join('');
+    rowsEl.innerHTML = e.rows.map(function (r, i) { return pceRowHtml(e.tab, r, i); }).join('');
     if (focusLast) {
-      const rows = rowsEl.querySelectorAll('.pce-row');
-      const last = rows[rows.length - 1];
+      const rws = rowsEl.querySelectorAll('.pce-row');
+      const last = rws[rws.length - 1];
       if (last) { const inp = last.querySelector('.pce-in'); if (inp) inp.focus(); }
     }
   }
-  function syncPrayerEditFromDom() {
-    if (!prayerEdit) return;
-    const box = $('prayerList');
-    if (!box) return;
-    const addrEl = box.querySelector('[data-pe-field="address"]');
-    if (addrEl) prayerEdit.address = addrEl.value;
-    const bokEl = box.querySelector('[data-pe-field="bokwi"]');
-    if (bokEl) prayerEdit.bokwi = bokEl.value;
-    Array.prototype.forEach.call(box.querySelectorAll('[data-pe-row]'), function (rowEl) {
+  function syncPrayerCardFromDom(idx) {
+    const e = prayerUi && prayerUi.cards[idx];
+    const cardEl = prayerCardEl(idx);
+    if (!e || !cardEl) return;
+    const addrEl = cardEl.querySelector('[data-pe-field="address"]');
+    if (addrEl) e.address = addrEl.value;
+    const bokEl = cardEl.querySelector('[data-pe-field="bokwi"]');
+    if (bokEl) e.bokwi = bokEl.value;
+    Array.prototype.forEach.call(cardEl.querySelectorAll('[data-pe-row]'), function (rowEl) {
       const i = Number(rowEl.getAttribute('data-pe-row'));
-      if (!prayerEdit.rows[i]) return;
+      if (!e.rows[i]) return;
       Array.prototype.forEach.call(rowEl.querySelectorAll('[data-pe-key]'), function (inp) {
-        prayerEdit.rows[i][inp.getAttribute('data-pe-key')] = inp.value;
+        e.rows[i][inp.getAttribute('data-pe-key')] = inp.value;
       });
     });
   }
-  function startPrayerEdit(familyId) {
-    const tab = state.chantPrayerTab === 'memorial' ? 'memorial' : 'alive';
-    const f = familyId ? familyOf(familyId) : null;
-    if (familyId && (!f || !familyInPrayerTab(f, tab))) return;
-    prayerEdit = newPrayerEdit(tab, f);
+
+  // ---------- 모드 전환 ----------
+  function startPrayerAdd() {
+    const tab = currentPrayerTab();
+    prayerUi = { mode: 'add', tab: tab, cards: [newPrayerEdit(tab, null)] };
     renderPrayerChantList();
-    const box = $('prayerList');
-    if (!box) return;
-    const el = box.querySelector('.prayer-card--edit');
+    const el = prayerCardEl(0);
     if (!el) return;
     try { el.scrollIntoView({ block: 'nearest' }); } catch (err) { /* 무시 */ }
     const first = el.querySelector('.pce-addr');
     if (first) { try { first.focus({ preventScroll: true }); } catch (err2) { /* 무시 */ } }
   }
-  function deletePrayerCard(id) {
-    const f = familyOf(id);
-    if (!f) return;
-    const title = f.address || f.family_name;
-    let msg = '「' + title + '」 카드를 지울까요? 되돌릴 수 없습니다.';
-    if (f.pray_type === '복합') msg = '「' + title + '」 카드를 지울까요? 복합 카드라 다른 탭의 구성원까지 함께 삭제됩니다. 되돌릴 수 없습니다.';
-    if (!window.confirm(msg)) return;
-    if (prayerEdit && prayerEdit.familyId === id) prayerEdit = null;
-    state.prayerFamilies = state.prayerFamilies.filter(function (x) { return x.id !== id; });
-    state.prayerPeople = state.prayerPeople.filter(function (x) { return x.family_id !== id; });
-    persistCache();
-    enqueue('delete_prayer_family', { id: id });
-    refreshAfterPrayerChange();
-    toast('카드를 지웠습니다.');
+  function startPrayerEditAll() {
+    const tab = currentPrayerTab();
+    const fams = prayerTabsList(tab);
+    if (!fams.length) { toast('수정할 ' + prayerTabWord(tab) + ' 카드가 없습니다.'); return; }
+    prayerUi = { mode: 'edit', tab: tab, cards: fams.map(function (f) { return newPrayerEdit(tab, f); }) };
+    renderPrayerChantList();
   }
-  function savePrayerEdit() {
-    const e = prayerEdit;
-    if (!e) return;
-    const isMem = e.tab === 'memorial';
-    const errEl = $('pceError');
-    function fail(msg) {
-      e.error = msg;
-      if (errEl) { errEl.textContent = msg; errEl.hidden = false; }
-      toast(msg);
-    }
-    syncPrayerEditFromDom();
+  function startPrayerDelete() {
+    const tab = currentPrayerTab();
+    const fams = prayerTabsList(tab);
+    if (!fams.length) { toast('삭제할 ' + prayerTabWord(tab) + ' 카드가 없습니다.'); return; }
+    prayerUi = { mode: 'delete', tab: tab, selected: {} };
+    renderPrayerChantList();
+  }
+  function cancelPrayerMode() {
+    if (!prayerUi) return;
+    prayerUi = null;
+    renderPrayerChantList();
+  }
+
+  // ---------- 삭제 모드 (동그란 체크 · 일괄 선택 삭제) ----------
+  function updatePrayerDeleteDom() {
+    if (!prayerUi || prayerUi.mode !== 'delete') return;
+    Array.prototype.forEach.call(document.querySelectorAll('#prayerList [data-pdel-card]'), function (el) {
+      const fid = el.getAttribute('data-pdel-card');
+      const on = !!prayerUi.selected[fid];
+      el.classList.toggle('is-selected', on);
+      el.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+    renderPrayerActionBar(prayerUi.tab, 'delete');
+  }
+  function togglePrayerDeleteSelect(fid) {
+    if (!prayerUi || prayerUi.mode !== 'delete' || !familyOf(fid)) return;
+    if (prayerUi.selected[fid]) delete prayerUi.selected[fid]; else prayerUi.selected[fid] = true;
+    updatePrayerDeleteDom();
+  }
+  function togglePrayerSelectAll() {
+    if (!prayerUi || prayerUi.mode !== 'delete') return;
+    const fams = prayerTabsList(prayerUi.tab);
+    const allOn = fams.length > 0 && fams.every(function (f) { return !!prayerUi.selected[f.id]; });
+    const next = {};
+    if (!allOn) fams.forEach(function (f) { next[f.id] = true; });
+    prayerUi.selected = next;
+    updatePrayerDeleteDom();
+  }
+  function deleteSelectedPrayerCards() {
+    if (!prayerUi || prayerUi.mode !== 'delete') return;
+    const fams = prayerTabsList(prayerUi.tab);
+    const ids = fams.filter(function (f) { return !!prayerUi.selected[f.id]; }).map(function (f) { return f.id; });
+    const n = ids.length;
+    if (!n) return;
+    const hasBoth = ids.some(function (id) { const f = familyOf(id); return f && f.pray_type === '복합'; });
+    let msg = '선택한 ' + n + '개 카드를 삭제할까요? 되돌릴 수 없습니다.';
+    if (hasBoth) msg += '\n복합 카드가 포함되어 있어 다른 탭의 구성원까지 함께 삭제됩니다.';
+    if (!window.confirm(msg)) return;
+    ids.forEach(function (id) {
+      state.prayerFamilies = state.prayerFamilies.filter(function (x) { return x.id !== id; });
+      state.prayerPeople = state.prayerPeople.filter(function (x) { return x.family_id !== id; });
+    });
+    persistCache();
+    ids.forEach(function (id) { enqueue('delete_prayer_family', { id: id }); });
+    prayerUi = null;
+    refreshAfterPrayerChange();
+    toast(n + '개 카드를 삭제했습니다.');
+  }
+
+  // ---------- 검증 · 저장 ----------
+  function collectPrayerCard(e, isMem) {
     const addr = String(e.address || '').trim().slice(0, 100);
     const bokwi = isMem ? String(e.bokwi || '').trim().slice(0, 180) : '';
     const kept = [];
-    (e.deletedIds || []).forEach(function (id) { kept.push({ type: 'del', id: id }); });
+    const deletedIds = (e.deletedIds || []).slice();
     for (let i = 0; i < e.rows.length; i++) {
       const r = e.rows[i];
       const no = i + 1;
@@ -1623,36 +1681,75 @@
       const rel = isMem ? String(r.relation || '').trim() : '';
       if (r.id) {
         // 기존 구성원: 이름을 지우면 저장 시 삭제
-        if (!name) { kept.push({ type: 'del', id: r.id }); continue; }
+        if (!name) { deletedIds.push(r.id); continue; }
       } else {
         if (!name && !dateRaw && !rel) continue;   // 빈 줄 무시
-        if (!name) return fail(no + '번째 줄: ' + (isMem ? '성함' : '가족 이름') + '을 적어 주세요.');
+        if (!name) return { ok: false, msg: no + '번째 줄: ' + (isMem ? '성함' : '가족 이름') + '을 적어 주세요.', rowIdx: i };
       }
       const pd = parsePrayerDate(dateRaw, { yearAllowed: !isMem });
-      if (!pd.ok) return fail(no + '번째 줄: ' + pd.msg);
-      if (pd.empty && isMem) return fail(no + '번째 줄: 기일을 적어 주세요.');
+      if (!pd.ok) return { ok: false, msg: no + '번째 줄: ' + pd.msg, rowIdx: i };
+      if (pd.empty && isMem) return { ok: false, msg: no + '번째 줄: 기일을 적어 주세요.', rowIdx: i };
       kept.push({ type: 'row', id: r.id || null, name: name, relation: rel, pd: pd });
     }
     const memberRows = kept.filter(function (k) { return k.type === 'row'; });
     if (!addr && !(isMem && bokwi) && !memberRows.length) {
-      return fail(isMem ? '주소·복위자·성함 중 하나는 적어 주세요.' : '주소나 가족 이름 중 하나는 적어 주세요.');
+      return { ok: false, msg: isMem ? '주소·복위자·성함 중 하나는 적어 주세요.' : '주소나 가족 이름 중 하나는 적어 주세요.', rowIdx: -1 };
+    }
+    return { ok: true, addr: addr, bokwi: bokwi, kept: kept, deletedIds: deletedIds, memberRows: memberRows };
+  }
+  function buildPrayerPerson(old, familyId, kind, k, isMem, now) {
+    const pd = k.pd;
+    return {
+      id: old ? old.id : uid('pp_', 8),
+      family_id: familyId,
+      kind: kind,
+      relation: isMem ? k.relation.slice(0, 20) : (old ? (old.relation || '') : ''),
+      name: k.name.slice(0, 30),
+      dharma_name: old ? (old.dharma_name || '') : '',
+      lunar_solar: pd.empty ? 'lunar' : pd.ls,
+      birth_or_memorial_month: pd.empty ? null : pd.month,
+      birth_or_memorial_day: pd.empty ? null : pd.day,
+      is_leap: pd.empty ? false : pd.is_leap,
+      memo: joinPersonMemo((!isMem && pd.year) ? String(pd.year) : '', old ? splitPersonMemo(old.memo).memo : ''),
+      created_at: old ? old.created_at : now,
+      updated_at: now
+    };
+  }
+  function samePrayerPerson(a, b) {
+    function s(v) { return v == null ? '' : String(v); }
+    return s(a.name) === s(b.name) && s(a.relation) === s(b.relation) &&
+      (s(a.lunar_solar) || 'lunar') === (s(b.lunar_solar) || 'lunar') &&
+      s(a.birth_or_memorial_month) === s(b.birth_or_memorial_month) &&
+      s(a.birth_or_memorial_day) === s(b.birth_or_memorial_day) &&
+      (!!a.is_leap) === (!!b.is_leap) && s(a.memo) === s(b.memo);
+  }
+
+  function savePrayerAdd() {
+    const ui = prayerUi;
+    if (!ui || ui.mode !== 'add' || !ui.cards[0]) return;
+    const e = ui.cards[0];
+    const isMem = e.tab === 'memorial';
+    syncPrayerCardFromDom(0);
+    const r = collectPrayerCard(e, isMem);
+    const cardEl = prayerCardEl(0);
+    const errEl = cardEl ? cardEl.querySelector('[data-pe-error]') : null;
+    if (!r.ok) {
+      e.error = r.msg;
+      if (errEl) { errEl.textContent = r.msg; errEl.hidden = false; }
+      toast(r.msg);
+      const badRow = (cardEl && r.rowIdx >= 0) ? cardEl.querySelector('[data-pe-row="' + r.rowIdx + '"]') : null;
+      if (badRow) { try { badRow.scrollIntoView({ block: 'center' }); } catch (err) { /* 무시 */ } }
+      return;
     }
     const now = nowIso();
-    const existing = e.familyId ? familyOf(e.familyId) : null;
-    const isNew = !existing;
-    const fam = existing ? Object.assign({}, existing, {
-      family_name: resolveFamilyName(existing, addr, bokwi, memberRows.length ? memberRows[0].name : '', isMem),
-      address: addr,
-      memo: joinFamMemo(isMem ? bokwi : famBokwi(existing), famMemoText(existing)),
-      updated_at: now
-    }) : {
+    const fam = {
       id: uid('pf_', 8),
-      family_name: resolveFamilyName(null, addr, bokwi, memberRows.length ? memberRows[0].name : '', isMem),
+      family_name: resolveFamilyName(null, r.addr, r.bokwi, r.memberRows.length ? r.memberRows[0].name : '', isMem),
       dharma_name: '',
       pray_type: isMem ? '영가축원' : '생존축원',
       wish_text: '',
-      address: addr,
-      memo: joinFamMemo(isMem ? bokwi : '', ''),
+      address: r.addr,
+      memo: joinFamMemo(isMem ? r.bokwi : '', ''),
       sort_order: state.prayerFamilies.reduce(function (m, f) { return Math.max(m, f.sort_order || 0); }, 0) + 1,
       is_active: true,
       created_at: now,
@@ -1660,66 +1757,155 @@
     };
     upsertLocalFamily(fam);
     enqueue('save_prayer_family', { family: fam });
-    kept.forEach(function (k) {
-      if (k.type === 'del') {
-        state.prayerPeople = state.prayerPeople.filter(function (x) { return x.id !== k.id; });
-        enqueue('delete_prayer_person', { id: k.id });
-        return;
-      }
-      const old = k.id ? state.prayerPeople.find(function (x) { return x.id === k.id; }) : null;
-      const pd = k.pd;
-      const person = {
-        id: old ? old.id : uid('pp_', 8),
-        family_id: fam.id,
-        kind: isMem ? 'memorial' : 'alive',
-        relation: isMem ? k.relation.slice(0, 20) : (old ? (old.relation || '') : ''),
-        name: k.name.slice(0, 30),
-        dharma_name: old ? (old.dharma_name || '') : '',
-        lunar_solar: pd.empty ? 'lunar' : pd.ls,
-        birth_or_memorial_month: pd.empty ? null : pd.month,
-        birth_or_memorial_day: pd.empty ? null : pd.day,
-        is_leap: pd.empty ? false : pd.is_leap,
-        memo: joinPersonMemo((!isMem && pd.year) ? String(pd.year) : '', old ? splitPersonMemo(old.memo).memo : ''),
-        created_at: old ? old.created_at : now,
-        updated_at: now
-      };
+    r.kept.forEach(function (k) {
+      const person = buildPrayerPerson(null, fam.id, isMem ? 'memorial' : 'alive', k, isMem, now);
       upsertLocalPerson(person);
       enqueue('save_prayer_person', { person: person });
     });
     persistCache();
-    prayerEdit = null;
+    prayerUi = null;
     refreshAfterPrayerChange();
-    toast(isNew ? '카드를 추가했습니다.' : '카드를 저장했습니다.');
+    toast('카드를 추가했습니다.');
+  }
+
+  function savePrayerEditAll() {
+    const ui = prayerUi;
+    if (!ui || ui.mode !== 'edit') return;
+    const isMem = ui.tab === 'memorial';
+    const results = [];
+    let firstBad = -1, firstMsg = '';
+    // 1) 모든 카드를 검증 — 하나라도 오류면 아무것도 저장하지 않고 첫 오류 카드로 이동
+    ui.cards.forEach(function (e, idx) {
+      syncPrayerCardFromDom(idx);
+      const r = collectPrayerCard(e, isMem);
+      e.error = r.ok ? '' : r.msg;
+      results.push(r);
+      if (!r.ok && firstBad < 0) { firstBad = idx; firstMsg = r.msg; }
+      const cardEl = prayerCardEl(idx);
+      const errEl = cardEl ? cardEl.querySelector('[data-pe-error]') : null;
+      if (errEl) { errEl.textContent = e.error; errEl.hidden = !e.error; }
+    });
+    if (firstBad >= 0) {
+      const el = prayerCardEl(firstBad);
+      if (el) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { /* 무시 */ } }
+      toast(firstMsg);
+      return;
+    }
+    // 2) 실제로 바뀐 카드·구성원만 골라 저장
+    const now = nowIso();
+    let changedCards = 0;
+    ui.cards.forEach(function (e, idx) {
+      const r = results[idx];
+      const existing = familyOf(e.familyId);
+      if (!existing) return;
+      let cardChanged = false;
+      const fam = Object.assign({}, existing, {
+        family_name: resolveFamilyName(existing, r.addr, r.bokwi, r.memberRows.length ? r.memberRows[0].name : '', isMem),
+        address: r.addr,
+        memo: joinFamMemo(isMem ? r.bokwi : famBokwi(existing), famMemoText(existing))
+      });
+      if (fam.family_name !== existing.family_name || (fam.address || '') !== (existing.address || '') || (fam.memo || '') !== (existing.memo || '')) {
+        fam.updated_at = now;
+        upsertLocalFamily(fam);
+        enqueue('save_prayer_family', { family: fam });
+        cardChanged = true;
+      }
+      r.deletedIds.forEach(function (id) {
+        state.prayerPeople = state.prayerPeople.filter(function (x) { return x.id !== id; });
+        enqueue('delete_prayer_person', { id: id });
+        cardChanged = true;
+      });
+      r.kept.forEach(function (k) {
+        const old = k.id ? state.prayerPeople.find(function (x) { return x.id === k.id; }) : null;
+        if (k.id && !old) return;
+        const candidate = buildPrayerPerson(old, existing.id, isMem ? 'memorial' : 'alive', k, isMem, now);
+        if (old && samePrayerPerson(old, candidate)) return;
+        upsertLocalPerson(candidate);
+        enqueue('save_prayer_person', { person: candidate });
+        cardChanged = true;
+      });
+      if (cardChanged) changedCards++;
+    });
+    persistCache();
+    prayerUi = null;
+    refreshAfterPrayerChange();
+    toast(changedCards ? (changedCards + '개 카드를 저장했습니다.') : '바뀐 내용이 없습니다.');
+  }
+
+  // ---------- 상단 액션 바 (보기: 추가·수정·삭제 3버튼 / 편집: 취소·저장 / 삭제: 취소·선택 삭제) ----------
+  function prayerActionBarHtml(tab, mode) {
+    const fams = prayerTabsList(tab);
+    if (mode === 'view') {
+      return '<div class="prayer-actions-top prayer-actions-top--3" role="group" aria-label="축원 카드 관리">' +
+        '<button type="button" class="btn primary" data-paction="add">추가</button>' +
+        '<button type="button" class="btn" data-paction="edit"' + (fams.length ? '' : ' disabled') + '>수정</button>' +
+        '<button type="button" class="btn danger" data-paction="del"' + (fams.length ? '' : ' disabled') + '>삭제</button>' +
+      '</div>';
+    }
+    if (mode === 'add' || mode === 'edit') {
+      const hint = mode === 'add'
+        ? ('새 ' + prayerTabWord(tab) + ' 카드 입력 중')
+        : (fams.length + '장 카드 수정 중 · 바꾼 카드만 저장됩니다');
+      return '<div class="prayer-actions-top prayer-actions-top--2" role="group" aria-label="축원 카드 편집">' +
+        '<button type="button" class="btn" data-paction="cancel">취소</button>' +
+        '<button type="button" class="btn primary" data-paction="save">저장</button>' +
+      '</div><p class="prayer-mode-hint">' + hint + '</p>';
+    }
+    if (mode === 'delete') {
+      const n = fams.filter(function (f) { return !!prayerUi.selected[f.id]; }).length;
+      const all = fams.length > 0 && n === fams.length;
+      return '<div class="prayer-actions-top prayer-actions-top--2" role="group" aria-label="축원 카드 삭제">' +
+        '<button type="button" class="btn" data-paction="cancel">취소</button>' +
+        '<button type="button" class="btn danger" data-paction="bulkdel"' + (n ? '' : ' disabled') + '>선택 삭제 (' + n + ')</button>' +
+      '</div><div class="prayer-del-bar"><span class="prayer-del-count">' + (n ? (n + '장 선택됨') : '카드를 눌러 선택하세요') + '</span>' +
+        '<button type="button" class="btn ghost sm prayer-del-all" data-paction="selall">' + (all ? '선택 해제' : '전체 선택') + '</button></div>';
+    }
+    return '';
+  }
+  function renderPrayerActionBar(tab, mode) {
+    const bar = $('prayerActionBar');
+    if (!bar) return;
+    bar.className = 'prayer-actionbar' + (mode === 'add' || mode === 'edit' || mode === 'delete' ? ' prayer-actionbar--sticky' : '');
+    bar.innerHTML = prayerActionBarHtml(tab, mode);
   }
 
   function renderPrayerChantList() {
     const box = $('prayerList');
     if (!box) return;
-    const tab = state.chantPrayerTab === 'memorial' ? 'memorial' : 'alive';
+    const tab = currentPrayerTab();
+    if (prayerUi && prayerUi.tab !== tab) prayerUi = null;
+    const mode = prayerUi ? prayerUi.mode : 'view';
+    const topbar = document.querySelector('.topbar');
+    if (topbar) document.documentElement.style.setProperty('--prayer-sticky-top', Math.round(topbar.getBoundingClientRect().height) + 'px');
+    renderPrayerActionBar(tab, mode);
     const day = state.chantDay;
-    let h = '';
-    const editingNew = !!(prayerEdit && prayerEdit.tab === tab && prayerEdit.mode === 'new');
-    if (editingNew) h += prayerEditCardHtml();
     const fams = prayerTabsList(tab);
-    fams.forEach(function (f) {
-      if (prayerEdit && prayerEdit.tab === tab && prayerEdit.mode === 'edit' && prayerEdit.familyId === f.id) h += prayerEditCardHtml();
-      else h += prayerCardHtml(f, day, tab);
-    });
-    if (!fams.length && !editingNew) {
-      const nm = tab === 'memorial' ? '영가' : '생축';
-      h += '<div class="prayer-empty"><p>등록된 ' + nm + ' 카드가 없습니다.</p><p class="hint">위의 「＋ ' + nm + ' 카드 추가」로 첫 카드를 만들어 보세요.</p></div>';
+    let h = '';
+    if (mode === 'add' && prayerUi.cards[0]) {
+      h += prayerEditCardHtml(prayerUi.cards[0], 0);
+    } else if (mode === 'edit') {
+      prayerUi.cards.forEach(function (e, i) { h += prayerEditCardHtml(e, i); });
+    } else {
+      fams.forEach(function (f) {
+        if (mode === 'delete') h += prayerCardHtml(f, day, tab, { select: true, checked: !!prayerUi.selected[f.id] });
+        else h += prayerCardHtml(f, day, tab);
+      });
+      if (!fams.length) {
+        const nm = prayerTabWord(tab);
+        h += '<div class="prayer-empty"><p>등록된 ' + nm + ' 카드가 없습니다.</p><p class="hint">위의 「추가」로 첫 카드를 만들어 보세요.</p></div>';
+      }
     }
     box.innerHTML = h;
   }
 
   function chuwonHtml(day) {
-    const tab = state.chantPrayerTab === 'memorial' ? 'memorial' : 'alive';
+    const tab = currentPrayerTab();
     let h = '<p class="chant-intro">가족과 인연 있는 이들의 이름을 부르며 마음을 모으는 축원입니다. 다 읽은 뒤 맨 아래 「축원 완료」를 한 번만 눌러 기록하세요.</p>';
     h += '<div class="subtabs subtabs--2 prayer-tabs" id="prayerTabs" role="group" aria-label="축원 카드 종류">' +
       [['alive', '생축'], ['memorial', '영가']].map(function (x) {
         return '<button type="button" class="subtab" data-ptab="' + x[0] + '" aria-pressed="' + (tab === x[0] ? 'true' : 'false') + '">' + x[1] + '</button>';
       }).join('') + '</div>';
-    h += '<button type="button" class="btn primary block prayer-add" id="prayerAddBtn">＋ ' + (tab === 'memorial' ? '영가' : '생축') + ' 카드 추가</button>';
+    h += '<div id="prayerActionBar" class="prayer-actionbar"></div>';
     h += '<div id="prayerList" class="prayer-list"></div>';
     return h;
   }
@@ -1738,7 +1924,7 @@
 
   function renderChantContent() {
     renderChantTabs();
-    if (state.chantStage !== 'chuwon') prayerEdit = null;
+    if (state.chantStage !== 'chuwon') prayerUi = null;
     // 대념처경(v26)에서만 카드 여백을 줄여 본문 폭을 넓힌다. 삼귀의·오계·축원·발원·경전은 기존 여백 그대로.
     $('chantContent').classList.toggle('chant-card--mn10', state.chantMode !== 'sutra' && state.chantStage === 'mn10');
     if (state.chantMode === 'sutra') { renderSutraContent(); return; }
@@ -1767,7 +1953,7 @@
 
   function openChant(stage, day) {
     state.chantMode = 'daily';
-    prayerEdit = null;
+    prayerUi = null;
     if (stage) state.chantStage = stage;
     state.chantDay = day || C.todayStr();
     switchView('chant');
@@ -3324,7 +3510,7 @@
     const f = familyOf(id);
     if (!f) return;
     if (!window.confirm('「' + f.family_name + '」 가족과 구성원을 모두 지울까요? 되돌릴 수 없습니다.')) return;
-    if (prayerEdit && prayerEdit.familyId === id) prayerEdit = null;
+    prayerUi = null;
     state.prayerFamilies = state.prayerFamilies.filter(function (x) { return x.id !== id; });
     state.prayerPeople = state.prayerPeople.filter(function (x) { return x.family_id !== id; });
     persistCache();
@@ -3616,57 +3802,85 @@
         const t = ptab.getAttribute('data-ptab') === 'memorial' ? 'memorial' : 'alive';
         if (state.chantPrayerTab !== t) {
           state.chantPrayerTab = t;
-          prayerEdit = null;   // 탭을 바꾸면 진행 중인 편집 상태는 깨끗이 초기화
+          prayerUi = null;   // 탭을 바꾸면 진행 중인 편집·삭제 선택 상태는 깨끗이 초기화
           renderChantContent();
         }
         return;
       }
-      if (e.target.closest('#prayerAddBtn')) { startPrayerEdit(null); return; }
-      const peCancel = e.target.closest('[data-pe-cancel]');
-      if (peCancel) { prayerEdit = null; renderPrayerChantList(); return; }
+      const paction = e.target.closest('[data-paction]');
+      if (paction) {
+        const act = paction.getAttribute('data-paction');
+        if (act === 'add') { startPrayerAdd(); return; }
+        if (act === 'edit') { startPrayerEditAll(); return; }
+        if (act === 'del') { startPrayerDelete(); return; }
+        if (act === 'cancel') { cancelPrayerMode(); return; }
+        if (act === 'save') { if (prayerUi && prayerUi.mode === 'add') savePrayerAdd(); else savePrayerEditAll(); return; }
+        if (act === 'bulkdel') { deleteSelectedPrayerCards(); return; }
+        if (act === 'selall') { togglePrayerSelectAll(); return; }
+      }
       if (e.target.closest('[data-pe-addrow]')) {
-        if (!prayerEdit) return;
-        prayerEdit.rows.push({ id: null, date: '', name: '', relation: '' });
-        prayerEdit.error = '';
-        renderPrayerEditRows(true);
+        const cardEl = e.target.closest('.prayer-card--edit');
+        if (!cardEl || !prayerUi) return;
+        const idx = Number(cardEl.getAttribute('data-pedit-idx'));
+        const card = prayerUi.cards[idx];
+        if (!card) return;
+        card.rows.push({ id: null, date: '', name: '', relation: '' });
+        card.error = '';
+        const er = cardEl.querySelector('[data-pe-error]'); if (er) er.hidden = true;
+        renderPrayerEditRows(idx, true);
         return;
       }
       const peDel = e.target.closest('[data-pe-del]');
       if (peDel) {
-        if (!prayerEdit) return;
+        const cardEl = peDel.closest('.prayer-card--edit');
+        if (!cardEl || !prayerUi) return;
+        const idx = Number(cardEl.getAttribute('data-pedit-idx'));
+        const card = prayerUi.cards[idx];
+        if (!card) return;
         const di = Number(peDel.getAttribute('data-pe-del'));
-        if (isNaN(di) || !prayerEdit.rows[di]) return;
-        syncPrayerEditFromDom();
-        const gone = prayerEdit.rows.splice(di, 1)[0];
-        if (gone && gone.id) prayerEdit.deletedIds.push(gone.id);
-        prayerEdit.error = '';
-        renderPrayerEditRows(false);
+        if (isNaN(di) || !card.rows[di]) return;
+        syncPrayerCardFromDom(idx);
+        const gone = card.rows.splice(di, 1)[0];
+        if (gone && gone.id) card.deletedIds.push(gone.id);
+        card.error = '';
+        const er = cardEl.querySelector('[data-pe-error]'); if (er) er.hidden = true;
+        renderPrayerEditRows(idx, false);
         return;
       }
-      if (e.target.closest('[data-pe-save]')) { savePrayerEdit(); return; }
-      const pcardEdit = e.target.closest('[data-pcard-edit]');
-      if (pcardEdit) { startPrayerEdit(pcardEdit.getAttribute('data-pcard-edit')); return; }
-      const pcardDel = e.target.closest('[data-pcard-del]');
-      if (pcardDel) { deletePrayerCard(pcardDel.getAttribute('data-pcard-del')); return; }
+      const pdelCard = e.target.closest('[data-pdel-card]');
+      if (pdelCard) { togglePrayerDeleteSelect(pdelCard.getAttribute('data-pdel-card')); return; }
       const pd = e.target.closest('[data-pdone]');
       if (pd) { toggleChant(state.chantDay, CHANT_FAM + pd.getAttribute('data-pdone')); return; }
     });
     chantBox.addEventListener('input', function (e) {
-      if (!prayerEdit || !e.target) return;
+      if (!prayerUi || (prayerUi.mode !== 'add' && prayerUi.mode !== 'edit') || !e.target) return;
       const t = e.target;
+      const cardEl = t.closest ? t.closest('.prayer-card--edit') : null;
+      if (!cardEl) return;
+      const idx = Number(cardEl.getAttribute('data-pedit-idx'));
+      const card = prayerUi.cards[idx];
+      if (!card) return;
       const field = t.getAttribute ? t.getAttribute('data-pe-field') : null;
       if (field) {
-        prayerEdit[field] = t.value;
-        if (prayerEdit.error) { prayerEdit.error = ''; const er = $('pceError'); if (er) er.hidden = true; }
+        card[field] = t.value;
+        if (card.error) { card.error = ''; const er = cardEl.querySelector('[data-pe-error]'); if (er) er.hidden = true; }
         return;
       }
       const key = t.getAttribute ? t.getAttribute('data-pe-key') : null;
       const rowEl = t.closest ? t.closest('[data-pe-row]') : null;
       if (rowEl && key) {
         const ri = Number(rowEl.getAttribute('data-pe-row'));
-        if (prayerEdit.rows[ri]) prayerEdit.rows[ri][key] = t.value;
-        if (prayerEdit.error) { prayerEdit.error = ''; const er = $('pceError'); if (er) er.hidden = true; }
+        if (card.rows[ri]) card.rows[ri][key] = t.value;
+        if (card.error) { card.error = ''; const er = cardEl.querySelector('[data-pe-error]'); if (er) er.hidden = true; }
       }
+    });
+    chantBox.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      if (!e.target || !e.target.closest) return;
+      const c = e.target.closest('[data-pdel-card]');
+      if (!c || e.target.closest('input, button, a')) return;
+      e.preventDefault();
+      togglePrayerDeleteSelect(c.getAttribute('data-pdel-card'));
     });
 
     // ----- 달력 -----

@@ -3,9 +3,20 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=26
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=27
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v27 정리 (2026-12-31)
+
+- **상단 3버튼 `추가` · `수정` · `삭제`**: `독송 → 축원`의 탭(`생축` | `영가`) 바로 아래에 있던 `＋ 생축/영가 카드 추가` 전체 너비 버튼을 한 줄 3등분 버튼(`.prayer-actions-top--3`, 각 높이 48px, 균등 너비)으로 바꿨다. 현재 탭 카드가 0장이면 `수정`·`삭제`는 비활성(disabled)이다. **개별 카드 안의 `수정` | `삭제` 버튼 바(`.prayer-card__actions`)는 완전히 제거**해 보기 모드 카드에는 주소(영가면 오른쪽 복위자)와 명단 줄만 남는다.
+- **추가 모드**: `추가`를 누르면 상단 바가 `취소` | `저장` 2등분 버튼으로 바뀌고(`.prayer-actions-top--2`), 바로 아래 「새 생축/영가 카드 입력 중」 안내와 함께 목록 맨 위에 빈칸 4줄 편집 카드(`＋ 줄 추가`, 줄마다 `×`)가 열린다. 기존 카드 안 하단 버튼(`.pce-actions`)은 없애 상단 바로 통일했다. 검증(빈 카드·잘못된 날짜·줄 번호 안내)과 저장·`save_prayer_family`/`save_prayer_person`·숨김 표식(`__bokwi:`/`__byear:`) 저장 방식은 v25 그대로다.
+- **일괄 수정 모드 (`수정`)**: 현재 탭에 보이는 **모든 카드**가 한꺼번에 인라인 입력 카드로 열린다(`data-pedit-idx`). 상단 `취소` | `저장` 바는 `position: sticky; top: var(--prayer-sticky-top)`로 상단 헤더(실측 높이) 바로 아래에 붙어 스크롤해도 저장할 수 있다. 카드마다 `＋ 줄 추가`·줄별 `×`로 새 줄 추가·이름 지우기·줄 삭제가 자유롭고, 카드별 오류는 그 카드의 `[data-pe-error]`에 표시한다. **저장 시**: 모든 카드를 먼저 검증해 하나라도 잘못되면 아무것도 저장하지 않고 첫 오류 카드로 스크롤 + 토스트. 통과하면 **실제로 바뀐 카드·구성원만** 골라 `save_prayer_family` / `save_prayer_person` / `delete_prayer_person`을 호출한다(안 바꾼 카드·구성원은 API·대기열에 넣지 않아 `updated_at`도 그대로). 완료 토스트는 `N개 카드를 저장했습니다.` / 변경이 없으면 `바뀐 내용이 없습니다.`. `취소`는 입력을 버리고 보기 모드로 돌아간다. 복합 카드 보호(생축 탭에선 생존 구성원만·영가 탭에선 영가 구성원만 편집, `pray_type`·반대쪽 구성원·복위자·일반 메모·소원 글 보존)는 그대로다.
+- **일괄 삭제 모드 (`삭제`)**: 상단 바가 `취소` | `선택 삭제 (N)` 2등분 버튼(선택 0이면 비활성)이 되고, 바로 아래 보조 줄에 `N장 선택됨` 또는 `카드를 눌러 선택하세요`와 `전체 선택`/`선택 해제` 버튼이 있다. 각 카드 **맨 앞**에 동그란 체크(`.prayer-del-check`, 28px · 흰 원 + 연초록 테두리 → 선택 시 딥그린 원 + 흰 `✓`)가 붙고, 카드는 `role="checkbox"` (`aria-checked`)로 카드 어디를 눌러도 복수 선택·해제된다(키보드 Enter/Space도 지원). 선택 카드는 `.is-selected`로 테두리·바탕 강조. `선택 삭제 (N)` confirm 문구는 `선택한 N개 카드를 삭제할까요? 되돌릴 수 없습니다.`이고, 선택 카드에 `복합` 카드가 있으면 `\n복합 카드가 포함되어 있어 다른 탭의 구성원까지 함께 삭제됩니다.`를 덧붙인다. 확인 시 선택한 가족을 `state`와 캐시에서 빼고 `delete_prayer_family`를 id마다 enqueue한 뒤 보기 모드로 돌아가 `N개 카드를 삭제했습니다.` 토스트를 띄운다.
+- **탭 전환**: `생축` ↔ `영가`를 바꾸면 진행 중인 추가·수정·삭제 모드와 선택 상태를 초기화하고 보기 모드로 돌아간다.
+- **그대로 둔 것**: 대념처경 v26(평면 본문·함초롬바탕 `HANBatang`·본문 폭 350px)·`data/mn10.js`·`calc.js`·`store.js`·`config.js`·`supabase/`·DB 스키마, `관리` 탭·CSV `__bokwi:`/`__byear:` 숨김 처리, 생축 2칸·영가 3칸 보기 정렬, 달력·오늘 기일 연동.
+- **버전**: `?v=27` · 서비스 워커 캐시 `sr-practice-v28`. `index.html`의 `manifest`·`style.css`·`data/mn10.js`·`calc.js`·`app.js`와 `sw.js` ASSETS를 `?v=27`로 올렸다.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_chuwon_v27.py` 78항목 통과(보기 3버튼·카드 버튼 0, 추가 검증·저장, 일괄 수정 2장·오류 중단·바뀐 것만 enqueue(가짜 RPC)·복합 보존, 삭제 체크박스 복수 선택·전체 선택·confirm 취소/확인·복합 경고, 390×844 100/125/150%·1280 넘침 0, 대념처경 v26 회귀, 콘솔 오류 0). 스크린샷: `browser/sr_v27_chuwon_view_clean.png` · `sr_v27_chuwon_mem_view_clean.png` · `sr_v27_chuwon_edit_all.png` · `sr_v27_chuwon_delete_select.png`.
 
 ## v26 정리 (2026-12-31)
 
@@ -109,7 +120,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v25`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v28`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -244,6 +255,7 @@ python3 -m http.server 8123
 | `qa_mn10_v22.py` | v22 대념처경(붓다선원 D22) 로컬 QA 52항목 — 문구·번호 1~22·들여쓰기 78·끝 문단 우측 정렬·4-5-1~4-5-4 중첩·장 바로가기·펼치기/접기·글자 크기 3단·390/1280 넘침·콘솔 오류 |
 | `qa_mn10_v23.py` | v23 대념처경 석보체·양쪽맞춤 로컬 QA — `.mn10-line` Seokbo 로드·굵기 400·`text-align: justify`, 끝 문단 우측 정렬, `.mn10-num` 산세리프 유지, 100/150%·1280 넘침, 문단 101개 내용 일치, 장 바로가기·접기, 콘솔 오류 |
 | `qa_mn10_v24.py` | v24 대념처경 음절 줄바꿈 로컬 QA — `.mn10-line` `word-break: normal`·`overflow-wrap: break-word`·`text-align: justify`·Seokbo 400, 1번 문단 어절 간격 고름·오른쪽 끝 음절 줄바꿈, 100/150%·1280 넘침, 문단 101개 내용 일치, 콘솔 오류 |
+| `qa_chuwon_v27.py` | v27 축원카드 3버튼·일괄 수정·체크 일괄 삭제 로컬 QA 78항목 — 보기 3버튼 균등·높이 46px+·카드 버튼 0, 추가 4줄 카드·검증·저장, 일괄 수정 2장 동시·오류 시 무저장·바뀐 카드/구성원만 enqueue(가짜 RPC)·복합 보존, 삭제 28px 원형 체크·복수 선택·전체 선택·confirm 취소/확인·복합 경고, 100/125/150%·1280 넘침 0, 대념처경 v26 회귀, 콘솔 오류 0 |
 | `qa_mn10_v26.py` | v26 대념처경 평면화·함초롬바탕 로컬 QA 81항목 — `details` 0·`#mn10AllOpen/#mn10AllClose` 0, 평면 `section` 15개(하위 4), `HANBatang` loaded·`justify`·`normal`·`break-word`, 390px 본문 폭 350px(89.7%), 중첩 상자 0, 한자 74자 글리프 렌더링, 100/125/150%·1280 넘침 0, 축원 v25 회귀, CDN 차단 fallback, 콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):

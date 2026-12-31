@@ -776,11 +776,38 @@ html[data-fs="150"] .card.chant-card--mn10 { padding: 14px 10px; }
 .mn10-sub { margin: 8px 0 6px; font-size: .95rem; font-weight: 700; color: var(--accent-2); }
 /* (이전 MN 10 전용 배지 .mn10-ref는 v22 붓다선원 D22 본문의 사각 번호 .mn10-num으로 바뀜) */
 
-/* 축원 카드 (v25 — 생축·영가 2탭 · 인라인 편집) */
+/* 축원 카드 (v27 — 상단 추가·수정·삭제 3버튼 · 일괄 수정 · 체크 일괄 삭제) */
 .prayer-tabs { margin: 0 0 8px; }
-.prayer-add { margin: 0 0 12px; }
+.prayer-actionbar { margin: 0 0 12px; }
+.prayer-actionbar--sticky {
+  position: sticky; top: var(--prayer-sticky-top, 52px); z-index: 30;
+  background: var(--card); padding: 8px 0 8px; margin: -8px 0 12px;
+}
+.prayer-actions-top { display: grid; gap: 8px; margin: 0 0 12px; }
+.prayer-actionbar--sticky .prayer-actions-top { margin-bottom: 8px; }
+.prayer-actions-top--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.prayer-actions-top--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.prayer-actions-top .btn { min-height: 48px; padding: 8px 6px; min-width: 0; }
+.prayer-mode-hint { margin: 0; font-size: .9rem; color: var(--muted); text-align: center; line-height: 1.45; word-break: keep-all; }
+.prayer-del-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
+.prayer-del-count { font-size: .92rem; font-weight: 700; color: var(--accent-2); line-height: 1.4; word-break: keep-all; }
+.prayer-del-all { flex: 0 0 auto; min-height: 44px; padding: 4px 8px; }
 .prayer-list { display: grid; gap: 14px; }
 .prayer-card { border: 1.5px solid var(--line-strong); border-radius: var(--radius); padding: 14px; background: #FBFDFB; }
+.prayer-card__body { min-width: 0; }
+.prayer-card--select { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.prayer-card--select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.prayer-card--select.is-selected { border-color: var(--accent); background: var(--accent-soft); }
+.prayer-del-check {
+  position: relative; display: block; width: 28px; height: 28px; margin-top: 1px;
+  border: 2px solid var(--line-strong); border-radius: 50%; background: #fff; box-sizing: border-box;
+}
+.prayer-del-check::before {
+  content: '✓'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; font-weight: 800; line-height: 1; color: #fff; opacity: 0;
+}
+.prayer-card--select.is-selected .prayer-del-check { background: var(--accent); border-color: var(--accent); }
+.prayer-card--select.is-selected .prayer-del-check::before { opacity: 1; }
 .prayer-card__head { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .prayer-card__addr { font-size: 1.08rem; font-weight: 700; color: var(--ink); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
 .prayer-card__bokwi { margin-top: 4px; text-align: right; font-size: 1rem; font-weight: 600; color: var(--ink); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
@@ -803,7 +830,6 @@ html[data-fs="150"] .prayer-people--mem .pp-item { font-size: .92rem; gap: 5px; 
 html[data-fs="150"] .prayer-people--mem .pp-date { font-size: .8rem; }
 html[data-fs="150"] .prayer-people--mem .pp-rel { font-size: .82rem; }
 html[data-fs="150"] .prayer-people--mem .pp-name { font-size: .86rem; }
-.prayer-card__actions { margin-top: 12px; }
 .prayer-empty { text-align: center; padding: 18px 8px; display: grid; gap: 8px; justify-items: center; }
 .prayer-empty p { margin: 0; font-weight: 700; }
 .prayer-empty .hint { font-weight: 400; }
@@ -825,8 +851,8 @@ input.pce-in { font-size: .875rem; padding: 8px 10px; }
 .pce-row input.pce-in--name { text-align: right; }
 .pce-del { grid-area: auto; min-width: 44px; min-height: 46px; padding: 0; border: 1.5px solid #D9B4B1; border-radius: 12px; background: #fff; color: var(--bad); font: inherit; font-size: 1.2rem; font-weight: 700; line-height: 1; cursor: pointer; touch-action: manipulation; }
 .pce-addrow { margin-top: 10px; min-height: 46px; }
-#pceError { margin: 8px 2px 0; }
-.pce-actions { margin-top: 12px; }
+.prayer-card--edit [data-pe-error] { margin: 8px 2px 0; }
+.prayer-card--edit .pce-addrow { margin-bottom: 0; }
 html[data-fs="125"] .pce-row--alive,
 html[data-fs="150"] .pce-row--alive { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "date date del" "name name del"; }
 html[data-fs="125"] .pce-row--mem,
