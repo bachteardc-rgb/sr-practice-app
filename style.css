@@ -775,42 +775,68 @@ html[data-fs="150"] .btn.is-done { font-size: .9rem; }
 .mn10-sub { margin: 8px 0 6px; font-size: .95rem; font-weight: 700; color: var(--accent-2); }
 /* (이전 MN 10 전용 배지 .mn10-ref는 v22 붓다선원 D22 본문의 사각 번호 .mn10-num으로 바뀜) */
 
-/* 축원 카드 */
-.prayer-search { margin: 0 0 8px; }
-.prayer-filter { margin: 0 0 12px; }
+/* 축원 카드 (v25 — 생축·영가 2탭 · 인라인 편집) */
+.prayer-tabs { margin: 0 0 8px; }
+.prayer-add { margin: 0 0 12px; }
 .prayer-list { display: grid; gap: 14px; }
 .prayer-card { border: 1.5px solid var(--line-strong); border-radius: var(--radius); padding: 14px; background: #FBFDFB; }
-.prayer-card__head { margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-.prayer-card__who { min-width: 0; }
-.prayer-card__name { margin: 4px 0 0; font-family: var(--serif); font-size: 1.35rem; font-weight: 700; line-height: 1.3; }
-.prayer-card__dharma { font-size: .95rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
-.prayer-card__addr { font-size: 1.08rem; font-weight: 700; color: var(--ink); line-height: 1.45; margin-top: 0; word-break: keep-all; overflow-wrap: anywhere; }
-.prayer-type { display: inline-block; margin-top: 6px; font-size: .875rem; font-weight: 700; border-radius: 8px; padding: 1px 8px; white-space: nowrap; }
-.prayer-type--alive { background: var(--accent-soft); color: var(--accent-2); }
-.prayer-type--mem { background: #ECE5F6; color: #4E3570; }
-.prayer-type--both { background: #E4EFE6; color: #24553E; border: 1px dashed var(--accent); }
-.prayer-done {
-  flex: 0 0 auto; min-height: 46px; padding: 6px 12px;
-  border: 1.5px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--accent-2);
-  font: inherit; font-size: .95rem; font-weight: 700; white-space: nowrap; cursor: pointer; touch-action: manipulation;
-}
-.prayer-done.is-done { background: var(--accent); border-color: var(--accent); color: #fff; }
-.prayer-wish { margin: 12px 0 10px; font-family: var(--serif); font-size: 1.16rem; font-weight: 600; line-height: 1.8; white-space: normal; }
-.prayer-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.pp-item { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 1rem; }
-.pp-item:first-child { border-top: 0; padding-top: 0; }
-.pp-item.is-today { background: #F1EAF8; border-radius: 8px; padding: 6px 6px; margin: 0 -6px; }
-.pp-left { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; text-align: left; }
-.pp-kind { font-size: .875rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
-.pp-item--memorial .pp-kind { color: #5A3D80; }
-.pp-name { flex: 0 0 auto; margin-left: auto; text-align: right; font-weight: 600; line-height: 1.5; word-break: keep-all; }
-.pp-name b { font-weight: 800; }
-.pp-dharma { font-size: .9rem; color: var(--accent-2); }
-.pp-date { font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.prayer-memo { margin: 10px 0 0; font-size: .9rem; color: var(--muted); line-height: 1.5; }
+.prayer-card__head { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.prayer-card__addr { font-size: 1.08rem; font-weight: 700; color: var(--ink); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.prayer-card__bokwi { margin-top: 4px; text-align: right; font-size: 1rem; font-weight: 600; color: var(--ink); line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere; }
+.prayer-people { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.prayer-people .pp-item { border-top: 1px solid var(--line); padding: 8px 0; font-size: 1.05rem; font-weight: 600; line-height: 1.45; }
+.prayer-people .pp-item:first-child { border-top: 0; padding-top: 8px; }
+.prayer-people .pp-item:last-child { padding-bottom: 0; }
+.prayer-people .pp-date { font-size: .95rem; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: left; }
+.prayer-people .pp-name { margin-left: 0; font-weight: 800; word-break: keep-all; }
+.prayer-people .pp-rel { min-width: 0; text-align: center; font-weight: 600; color: var(--ink); overflow-wrap: break-word; }
+.prayer-people--alive .pp-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: baseline; }
+.prayer-people--alive .pp-name { text-align: right; justify-self: end; }
+.prayer-people--mem .pp-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.prayer-people--mem .pp-name { text-align: right; white-space: nowrap; justify-self: end; }
+.prayer-people--mem .pp-when { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.prayer-people--mem .pp-item.is-today { background: #F1EAF8; border-radius: 8px; padding: 6px 8px; margin: 2px -8px; border-top-color: transparent; }
+.prayer-people--mem .pp-item.is-today + .pp-item { border-top-color: transparent; }
+.prayer-people--mem .pp-today { font-size: .875rem; font-weight: 700; color: #4E3570; background: #ECE5F6; border-radius: 6px; padding: 0 5px; line-height: 1.35; white-space: nowrap; }
+html[data-fs="150"] .prayer-people--mem .pp-item { font-size: .92rem; gap: 5px; }
+html[data-fs="150"] .prayer-people--mem .pp-date { font-size: .8rem; }
+html[data-fs="150"] .prayer-people--mem .pp-rel { font-size: .82rem; }
+html[data-fs="150"] .prayer-people--mem .pp-name { font-size: .86rem; }
+.prayer-card__actions { margin-top: 12px; }
 .prayer-empty { text-align: center; padding: 18px 8px; display: grid; gap: 8px; justify-items: center; }
 .prayer-empty p { margin: 0; font-weight: 700; }
 .prayer-empty .hint { font-weight: 400; }
+
+/* 축원 카드 인라인 편집 */
+.prayer-card--edit { border-style: dashed; border-color: var(--accent); background: #fff; }
+.pce-head { font-family: var(--serif); font-size: 1.05rem; font-weight: 700; color: var(--accent-2); margin: 0 0 8px; }
+input.pce-in { font-size: .875rem; padding: 8px 10px; }
+.pce-addr, .pce-bokwi { display: block; width: 100%; }
+.pce-bokwi { margin-top: 8px; text-align: right; }
+.pce-hint { margin: 6px 2px 8px; font-size: .875rem; color: var(--muted); line-height: 1.45; word-break: keep-all; }
+.pce-rows { display: grid; gap: 8px; }
+.pce-row { display: grid; gap: 4px; align-items: center; }
+.pce-row--alive { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) 44px; }
+.pce-row--mem { grid-template-columns: minmax(0, 1.05fr) minmax(0, .9fr) minmax(0, 1.25fr) 44px; }
+.pce-row input.pce-in { min-width: 0; width: 100%; min-height: 46px; padding: 8px 4px; }
+.pce-row input.pce-in--date { text-align: left; }
+.pce-row input.pce-in--rel { text-align: center; }
+.pce-row input.pce-in--name { text-align: right; }
+.pce-del { grid-area: auto; min-width: 44px; min-height: 46px; padding: 0; border: 1.5px solid #D9B4B1; border-radius: 12px; background: #fff; color: var(--bad); font: inherit; font-size: 1.2rem; font-weight: 700; line-height: 1; cursor: pointer; touch-action: manipulation; }
+.pce-addrow { margin-top: 10px; min-height: 46px; }
+#pceError { margin: 8px 2px 0; }
+.pce-actions { margin-top: 12px; }
+html[data-fs="125"] .pce-row--alive,
+html[data-fs="150"] .pce-row--alive { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "date date del" "name name del"; }
+html[data-fs="125"] .pce-row--mem,
+html[data-fs="150"] .pce-row--mem { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "date rel del" "name name del"; }
+html[data-fs="125"] .pce-row--alive .pce-in--date, html[data-fs="150"] .pce-row--alive .pce-in--date { grid-area: date; }
+html[data-fs="125"] .pce-row--alive .pce-in--name, html[data-fs="150"] .pce-row--alive .pce-in--name { grid-area: name; }
+html[data-fs="125"] .pce-row--mem .pce-in--date, html[data-fs="150"] .pce-row--mem .pce-in--date { grid-area: date; }
+html[data-fs="125"] .pce-row--mem .pce-in--rel, html[data-fs="150"] .pce-row--mem .pce-in--rel { grid-area: rel; }
+html[data-fs="125"] .pce-row--mem .pce-in--name, html[data-fs="150"] .pce-row--mem .pce-in--name { grid-area: name; }
+html[data-fs="125"] .pce-del, html[data-fs="150"] .pce-del { grid-area: del; align-self: stretch; min-height: 0; }
+html[data-fs="125"] .pce-row input.pce-in, html[data-fs="150"] .pce-row input.pce-in { font-size: .8rem; padding-left: 8px; padding-right: 8px; }
 
 /* 발원 */
 .balwon-poem { border-top: 2px solid var(--accent-soft); padding-top: 14px; margin-top: 14px; }
@@ -966,6 +992,8 @@ html[data-fs="150"] .jchip__n, html[data-fs="150"] .jchip__s { font-size: .6rem;
 .pm-head .prayer-type { margin-top: 6px; }
 .pm-addr { margin: 8px 0 0; font-size: .9rem; color: var(--muted); line-height: 1.5; }
 .pm-wish { margin: 8px 0 0; font-size: .95rem; line-height: 1.55; }
+.pm-bokwi { margin: 8px 0 0; font-size: .95rem; font-weight: 700; color: #4E3570; line-height: 1.5; text-align: right; word-break: keep-all; overflow-wrap: anywhere; }
+.pp-rel-inline { font-size: .875rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .pm-people { display: grid; gap: 6px; margin: 10px 0 12px; }
 .pm-person { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line); padding-top: 6px; }
 .pm-person:first-child { border-top: 0; padding-top: 0; }
