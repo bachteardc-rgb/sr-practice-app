@@ -95,7 +95,6 @@ a { color: var(--accent); }
   background: var(--accent-soft); border: 1px solid var(--line-strong);
   border-radius: 10px; padding: 2px 8px; white-space: nowrap;
 }
-.topbar__status { font-size: .875rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- 본문 ---------- */
 main {
@@ -667,13 +666,6 @@ html[data-fs="150"] .seg-btn { font-size: .86rem; padding-left: 2px; padding-rig
 }
 .quick-name__t { font-size: 1.02rem; font-weight: 700; }
 .quick-name__s { font-size: .875rem; color: var(--muted); text-align: left; }
-/* 대념처경(v33) — 오늘 빠른 체크 옆 '앱 +1 / 앱 취소' 보조 버튼 */
-.quick-app {
-  flex: 0 0 auto; min-width: 60px; min-height: 52px; padding: 0 10px;
-  border: 1.5px solid var(--line-strong); border-radius: 12px; background: #fff; color: var(--accent-2);
-  font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; touch-action: manipulation;
-}
-.quick-app.is-on { background: var(--accent-soft); border-color: var(--accent); }
 
 .kv-list { margin: 0; display: grid; gap: 6px; }
 .kv-row { display: grid; grid-template-columns: 5.2em minmax(0, 1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 6px; font-size: .95rem; line-height: 1.55; }
@@ -752,16 +744,7 @@ html[data-fs="150"] .subtabs--5 .subtab { font-size: clamp(13px, 3.3vw, 15px); l
 }
 .chant-daybar .btn { flex: 0 0 auto; }
 .chant-donebar { margin-top: 18px; }
-/* 대념처경(v33) — 상단 상태 상자 · 하단 읽음 완료 배지 */
-.mn10-syncbar {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-  margin: 0 0 12px; padding: 10px 12px;
-  border: 1.5px solid var(--line); border-radius: 12px; background: #fff;
-}
-.mn10-syncbar.is-done { border-color: var(--accent); background: var(--accent-soft); }
-.mn10-syncbar__t { flex: 1 1 140px; min-width: 0; font-size: .95rem; font-weight: 700; line-height: 1.45; color: var(--ink); }
-.mn10-syncbar.is-done .mn10-syncbar__t { color: var(--accent-2); }
-.mn10-syncbar .btn { flex: 0 0 auto; }
+/* 대념처경(v36) — 하단 현재 횟수 배지 */
 .mn10-state {
   margin: 0 0 10px; padding: 12px 14px; text-align: center;
   border: 1.5px solid var(--accent); border-radius: 12px; background: var(--accent-soft);
@@ -1280,7 +1263,7 @@ html[data-fs="150"] .btn-row--3 .btn.sm { font-size: .66rem; }
 .chant-stat-list .corr-row { padding-top: 6px; }
 
 @media (hover: hover) {
-  .quick-name:hover, .quick-app:hover, .subtab:hover, .mn10-nav__btn:hover, .jchip:hover, .cal-cell:not(.cal-cell--blank):hover { border-color: var(--accent); }
+  .quick-name:hover, .subtab:hover, .mn10-nav__btn:hover, .jchip:hover, .cal-cell:not(.cal-cell--blank):hover { border-color: var(--accent); }
   .prayer-done:hover { border-color: var(--accent); }
   .sutra-tile:hover, .sutra-toc__btn:hover, .sutra-link:hover { border-color: var(--accent); }
 }

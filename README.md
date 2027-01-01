@@ -3,9 +3,20 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=35
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=36
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v36 정리 (2027-01-01)
+
+- **상단 `미저장` 칩 제거**: topbar 오른쪽 `#saveChip`(`미저장` / `저장됨`)을 걷어냈다(`index.html`·`app.js` `updateSaveState()`). 더 이상 쓰지 않는 `.topbar__status`·`.quick-app`·`.mn10-syncbar` CSS 규칙도 지웠다. 일지 화면 아래 `#saveState` 안내와 자동 임시 저장(draft)은 그대로다.
+- **대념처경 +1독 누적**: 누를 때마다 그날 대념처경 횟수(일지 목표값)가 1씩 는다 — `toggleMn10(day)`는 `journalTotal(day)+1`을 저장하고 `mn10` 표식을 켠다(토스트 `N독 기록했습니다.`). 취소·`-1` 버튼은 없고, 횟수를 고치려면 `일지 → 기록`의 대념처경 칸 값을 바꾼다(0·빈칸으로 저장하면 미완료로 돌아가며 `mn10`·`mn10_app` 표식을 끈다). `일지 N + 앱 1` 풀어쓰기(`mn10PartsText`·`mn10StatusText`)는 지웠다.
+- **`오늘` 독송 빠른 체크**: 대념처경 줄 옆 보조 버튼(`앱 취소` / `앱 +1`)을 없앴다. 줄 설명은 `1독` · `2독` · `3독`(읽지 않았으면 `아직 읽지 않음 · 눌러서 보기`), 체크 버튼은 누를 때마다 +1독(`aria-label="대념처경 +1독 기록"`).
+- **`독송 → 대념처경` 정리**: 제목 오른쪽 상태 알약과 상단 `.mn10-syncbar`(`✓ 읽음 완료 · 총 1회 (앱 1)` + `앱 읽음 취소 (-1)`)를 없애 `대념처경` → `몸 · 느낌 · 마음 · 법 · 맺음` → `서언`으로 곧장 이어진다. 맨 아래 `.chant-sourcebox--foot` 출처 상자는 그대로. 하단은 0독이면 `대념처경 1독 완료` 버튼 하나, 1독 이상이면 `✓ N독` 배지 + `+1독` 버튼뿐(취소 없음).
+- **`일지` 칩·달력 상세**: 일지 칩은 `✓ N독`(옛 독송 체크만 있으면 `✓ 1독`, 안 읽었으면 `–`), 달력 상세 대념처경 칩도 `✓ 대념처경 N독`. 달력 격자 5단계 점·분석 독송 기록 집계는 그대로다.
+- **버전·캐시**: `index.html` 자산 쿼리 `?v=36` 8곳, `sw.js` `CACHE = 'sr-practice-v37'`·ASSETS `?v=36`. **무변경**: `data/*`(mn10·sutras·diamond·chants·texts·lunar) · `calc.js` · `store.js` · `config.js` · `supabase/` · DB.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_v36_cleanup.py` **52항목 통과**(`report_v36.json`) — `#saveChip` 0·topbar 에 `미저장`/`저장됨` 0(오늘·발원·대념처경·일지 미저장 상태 포함), `오늘` 대념처경 1독→2독→3독 누적과 토스트, 독송 대념처경 알약 0·`.mn10-syncbar` 0·제목 다음 장 바로가기·서언 순서, 하단 `✓ N독`+`+1독`(0독일 땐 `대념처경 1독 완료`), 일지 칩 `✓ 1독`~`✓ 4독`과 일지 값 1·0 으로 고쳐 저장했을 때 오늘·달력·독송이 함께 바뀜, 금지 문구(`앱 취소`·`앱 +1`·`(앱 1)`·`총 N회`·`미저장`) 0, 회귀(삼귀의·오계·축원·발원·경전 7타일·금강경·달력·분석·관리), 390×844·1280×800 넘침 0, 콘솔 오류 0. 스크린샷: `browser/sr_v36_today.png` · `sr_v36_mn10_top.png` · `sr_v36_mn10_bottom.png` · `sr_v36_balwon.png` · `sr_v36_journal_dirty.png` · `sr_v36_calendar.png` · `sr_v36_mn10_desktop.png`.
+- **미확인**: 실제 휴대폰(Android Chrome)에서 서비스 워커 캐시(`sr-practice-v37`) 갱신.
 
 ## v35 정리 (2026-12-31)
 
