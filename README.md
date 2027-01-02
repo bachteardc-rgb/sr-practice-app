@@ -3,9 +3,18 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=36
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=37
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v37 정리 (2027-01-02)
+
+- **꼬리말 `오늘` 버튼 → `위로`(맨 위로)**: 꼬리말 `#backTodayWrap` > `#backTodayBtn`(문구 `오늘`, 누르면 오늘 탭으로 전환)을 `#backTopWrap` > `#backTopBtn.back-top-btn`(문구 `위로`)으로 바꿨다. 누르면 `window.scrollTo({ top: 0, behavior: 'smooth' })`로 보던 화면 그대로 맨 위까지 부드럽게 올라가고 화면은 바뀌지 않는다(`app.js` 이벤트 연결).
+- **오늘 탭 포함 모든 화면에서 표시**: `switchView`의 `$('backTodayWrap').hidden = (view === 'today')`을 없애고 `index.html` 꼬리말의 `hidden` 속성도 뺐다. 자리(화엄세계 링크 바로 위)·알약 모양(높이 46px·흰 바탕·연초록 테두리·딥그린 글씨)은 그대로이며 CSS 클래스 이름만 `.back-today-btn` → `.back-top-btn`으로 바꿨다.
+- **그대로 둔 것**: 독송 안쪽 하루 기록의 `#chantBackToday`(`오늘로` 버튼)와 그 동작. 나머지 화면·기능·데이터도 무변경.
+- **버전·캐시**: `index.html` 자산 쿼리 `?v=37` 8곳, `sw.js` `CACHE = 'sr-practice-v38'`·ASSETS `?v=37`. **무변경**: `data/*`(mn10·sutras·diamond·chants·texts·lunar) · `calc.js` · `store.js` · `config.js` · `manifest.webmanifest`(내용은 그대로, index에서 `?v=37`로 부름) · `supabase/` · DB.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_back_top_v37.py` **130항목 통과**(`report_back_top_v37.json`) — 부팅 직후 오늘 화면에서 `#backTopWrap` 숨김 아님·`display:flex`·버튼 보임, 옛 `#backTodayWrap`·`#backTodayBtn`·`.back-today-btn` 0, 오늘 포함 17개 화면(독송 5단계·경전 7종·달력·일지 기록/분석·관리) 맨 아래에서「위로」표시(화면 안·하단 내비 위·가운데·높이 46px·알약형), 누르면 `scrollTo({top:0,behavior:'smooth'})` 한 번 호출·`scrollY` 0·보던 화면 그대로(전환 없음)·버튼 유지, 탭 이동 뒤에도 표시 유지, 독송 하루 기록의 `#chantBackToday`「오늘로」그대로 동작, 글씨 125%·150% 한 줄·넘침 0, 1280×800 데스크톱(오늘·달력·관리·대념처경) 넘침 0, 회귀(대념처경·금강경 32분+회향·영가전에 168줄·분석·경전 7타일), 콘솔 오류 0. 스크린샷: `browser/sr_v37_bottom_*.png`(화면별 17장) · `sr_v37_after_*.png`(누른 뒤 맨 위 4장) · `sr_v37_chant_today_bottom.png` · `sr_v37_fs125_calendar_bottom.png` · `sr_v37_fs150_calendar_bottom.png` · `sr_v37_desktop_*_bottom.png` · `sr_v37_desktop_today_after.png`.
+- **미확인**: 실제 휴대폰(Android Chrome)에서 서비스 워커 캐시(`sr-practice-v38`) 갱신과 부드러운 스크롤 체감 속도.
 
 ## v36 정리 (2027-01-01)
 
@@ -209,7 +218,7 @@
 | `store.js` | 저장소(`window.Store`) — Supabase 단일 RPC(시간 제한·오류 구분), 로컬 캐시(localStorage+IndexedDB)·동기화 대기열·날짜별 임시 초안, 데모 가짜 30일 자료, 날씨/위치 API |
 | `app.js` | 화면 렌더링·이벤트·저장/삭제/백업·접속 코드 흐름 |
 | `config.js` | 연동 설정 — Supabase URL과 **공개 publishable 키**가 채워져 있어 기본이 클라우드 모드입니다. 두 값을 비우면 데모(체험) 모드. |
-| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v34`), 아이콘 192/512/180(연한 초록 톤) |
+| `manifest.webmanifest`, `sw.js`, `icons/` | PWA(홈 화면 설치형) — `display: standalone`, 네트워크 우선 서비스 워커(`sr-practice-v38`), 아이콘 192/512/180(연한 초록 톤) |
 | `supabase/schema.sql` | Supabase 표 4개 + `public.sr_api` RPC + 잠금(RLS·권한 회수) SQL |
 | `supabase/verify.sql` | 적용 확인용 읽기 전용 SQL (`sr_*` 표·RLS·`sr_api` 권한·`sr_settings` 공란·기존 `bea_*`/`teh_*` 행 수) |
 
@@ -360,6 +369,10 @@ python3 -m http.server 8123
 | `live_check_v33.py` | v33 라이브 QA — `?v=33` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v34`·대념처경 3곳 연동 표시·`오늘` 클릭 복귀·콘솔 오류 0 |
 | `qa_cheonsu_v34.py` | v34 천수경(한자병기)·한글 천수경·신묘장구대다라니 로컬 QA 74항목 — 원문 대조(짝수 2,897자·홀수 2,730자 순서 일치, 1:1 불일치 0), 메뉴 7타일, 3모드, `.dm-c` 1036칸, 짝구, 배지 7, 100/125/150%·1280 넘침 0, 회귀, 콘솔 오류 0 |
 | `live_check_v34.py` | v34 라이브 QA — `?v=34` HTTP 200·자산(14개)+`data/chants.js` SHA-256 일치·`sw.js` `sr-practice-v35`·천수경 7타일·3모드·1036칸·한글 천수경 178줄·신묘 32구절·콘솔 오류 0 |
+| `qa_v36_cleanup.py` | v36 화면 정리 로컬 QA 52항목 — `#saveChip` 0·topbar `미저장`/`저장됨` 0, 오늘 대념처경 +1독 누적(1→2→3→4독)과 토스트, 독송 대념처경 알약·`.mn10-syncbar` 0, 일지 칩 `✓ N독`·값 1·0 저장 시 3곳 연동, 회귀, 390/1280 넘침 0, 콘솔 오류 0 |
+| `live_check_v36.py` | v36 라이브 QA — `?v=36` HTTP 200·`#saveChip` 0·대념처경 2독→3독 누적·`+1독` 버튼·콘솔 오류 0 |
+| `qa_back_top_v37.py` | v37 `위로` 버튼 로컬 QA 130항목 — 오늘 탭 포함 17개 화면에서「위로」표시(높이 46px·알약형·하단 내비 위), 누르면 `scrollTo({top:0,behavior:"smooth"})` 1회·`scrollY` 0·화면 전환 없음, 독송 하루 기록 `#chantBackToday`「오늘로」그대로, 100/125/150%·1280 넘침 0, 회귀, 콘솔 오류 0 |
+| `live_check_v37.py` | v37 라이브 QA — `?v=37` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v38`·오늘 포함「위로」표시·클릭 `scrollY` 0·콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.
