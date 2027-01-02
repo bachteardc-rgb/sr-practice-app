@@ -3,9 +3,21 @@
 하루 한 장씩 수행·목표·기분·몸 상태·수면·시간대·장소·날씨를 남기고, 달성률과 요인별 경향을 돌아보는 1인 전용 모바일 웹앱입니다.
 (선주 관장 개인용 · 외부 라이브러리·CDN 없음 · 바닐라 HTML/CSS/JS · 연한 초록(세이지) 톤)
 
-- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=37
+- **라이브**: https://bachteardc-rgb.github.io/sr-practice-app/?v=38
 - **저장소**: https://github.com/bachteardc-rgb/sr-practice-app (public, GitHub Pages `main` 루트)
 - **백엔드**: Supabase `pjdkywfchwyxtsdepglb` 프로젝트의 `sr_*` 표 4개 + `public.sr_api` RPC (다른 `bea_*`·`teh_*` 표는 건드리지 않음)
+
+## v38 정리 (2027-01-02)
+
+- **달성률 아래 `미실행항목` 바로가기**: 일지 상세(`diaryDetailHtml`)의 `수행 목표` 행에서 달성률 알약(`rate-pill`) 바로 아래·목표 줄들보다 먼저, 그날 아직 100%가 아닌 활성 목표를 작은 제목 `미실행항목`(`.goal-todo__title`, 14px muted 굵게) 아래 **줄 전체가 눌리는 버튼**(예: `걷기 0보 / 8,000보 ›`)으로 나열한다. 버튼은 `data-goal-jump="<날짜>"`·`data-goal-id="<목표 id>"`·`aria-label="걷기 기록하러 가기 (0보 / 8,000보)"`. 사용자 지시로 `아직 ·` 접두어 배지는 쓰지 않는다.
+- **누르면 그날 기록칸으로 바로**: `jumpToGoal(day, goalId)`가 `openJournal(day)`로 `일지` 탭 `기록`을 연 뒤 `#goalInputs input[data-goal-val="<goalId>"]`을 화면 가운데로 부드럽게 스크롤(`scrollIntoView({block:'center',behavior:'smooth'})`)하고 `focus({preventScroll:true})`로 커서를 넣는다. 입력칸이 아직 없으면 `requestAnimationFrame`으로 최대 30프레임 기다린다. 목표 입력칸 스타일·동작은 그대로.
+- **여러 개 / 전부 100%**: 미실행 목표가 여러 개면 같은 제목 아래 버튼을 목표 순서대로 여러 줄로 늘어놓고, 활성 목표가 모두 100%면 제목·버튼 없이 `오늘 목표 다 했어요 ✓`(다른 날은 `이날 목표 다 했어요 ✓`) 한 줄만 남긴다(`.goal-todo-done`). 비활성 목표 값만 있거나 적용 목표가 없는 날은 예전처럼 그대로다.
+- **오늘 탭·달력 상세 공통**: `diaryDetailHtml(e, opts)` 안에서 만들므로 `오늘` 탭(`#todayJournalBody`)과 달력 날짜 상세(`#calDetail`)에 함께 나온다. 달력 상세는 별도 시트가 아니라 달력 화면 안 카드라, 누르면 `일지` 화면으로 전환되며 달력 화면이 닫힌다(`#calDetail`·`#todayJournalBody` 클릭 위임 → `jumpToGoal`).
+- **모양·접근성**: `.goal-todo__btn`은 너비 100%·`min-height: 44px`·연초록 `--accent-soft` 바탕·`--accent` 테두리·`--accent-2` 글씨·12px 둥근 모서리, 오른쪽 `›`는 `aria-hidden`. 100/125/150% 모두 글자가 버튼 안에서 줄바꿈되고 넘치지 않는다. `rate-pill`·목표 줄(`.kv-goal`)은 무변경.
+- **버전·캐시**: `index.html` 자산 쿼리 `?v=38` 8곳, `sw.js` `CACHE = 'sr-practice-v39'`·ASSETS `?v=38`. **무변경**: `data/*`(mn10·sutras·diamond·chants·texts·lunar) · `calc.js` · `store.js` · `config.js` · `manifest.webmanifest`(내용은 그대로, index에서 `?v=38`로 부름) · `supabase/` · DB.
+- **로컬 QA**: `work/sr-practice-app-qa/qa_todo_v38.py` **51항목 통과**(`report_todo_v38.json`) — 사용자 휴대폰과 같은 상태(경행·대념처경·좌선 100%, 걷기 0보 / 8,000보 · 달성률 75%)에서 `#todayRate`·수행 목표 알약 그대로, 알약 → `미실행항목` → 첫 목표 줄 순서, 제목 1개·`role=group`, 버튼 1줄 `걷기 0보 / 8,000보 ›`(너비 dd 전체·높이 44px+·`aria-label`·`›` `aria-hidden`·"아직" 0), 누르면 일지 기록 탭(분석 탭에서도 기록으로) + `document.activeElement`가 걷기 입력칸(`input[data-goal-val="g_geotgi"]`)이고 화면 안(top 398 / bottom 446)으로 스크롤, 달력 상세(오늘)도 같은 제목·버튼과 클릭 시 달력 닫고 일지 기록 이동, 어제(미실행 2개: 경행 5분 / 10분 · 좌선 0분 / 10분) 버튼 2줄·두 번째 줄(좌선) 누르면 어제 일지 좌선 칸 포커스, 그제(전부 100%)는 `이날 목표 다 했어요 ✓`만, 일지 없는 날은 그대로, 걷기 8000 저장 뒤 오늘 탭 `오늘 목표 다 했어요 ✓`·달성률 100%, 125%·150% 달력/오늘 넘침 0·포커스 동작, 비활성 목표만 있는 날·적용 목표 없는 날 그대로, 1280×800 데스크톱, 회귀, 콘솔 오류 0. 스크린샷: `browser/sr_v38_today_todo.png` · `sr_v38_today_done.png` · `sr_v38_journal_jump_today.png` · `sr_v38_calendar_today_todo.png` · `sr_v38_calendar_jump.png` · `sr_v38_calendar_yday_two.png` · `sr_v38_calendar_done.png` · `sr_v38_fs125_calendar_yday.png` · `sr_v38_fs125_today_done.png` · `sr_v38_fs150_calendar_yday.png` · `sr_v38_fs150_today_done.png` · `sr_v38_desktop_today_todo.png` · `sr_v38_desktop_calendar_yday.png`.
+- **라이브 확인**: `work/sr-practice-app-qa/live_check_v38.py` 통과(`report_live_v38.json`) — `?v=38` HTTP 200, 자산 10개 SHA-256 일치(`index.html`·`style.css`·`app.js`·`sw.js`·`calc.js`·`data/mn10·sutras·diamond·chants`·`manifest.webmanifest`), `sw.js` `sr-practice-v39`, 오늘 75% 화면 `미실행항목`+걷기 버튼 1줄·누르면 걷기 입력칸 포커스(top 396 / bottom 444), 8000 저장 뒤 `오늘 목표 다 했어요 ✓`, 달력 어제 2줄·좌선 칸 포커스, 콘솔 오류 0. 스크린샷: `browser/sr_v38_live_today_todo.png` · `sr_v38_live_journal_jump.png` · `sr_v38_live_today_done.png` · `sr_v38_live_calendar_yday.png`.
+- **미확인**: 실제 휴대폰(Android Chrome)에서 서비스 워커 캐시(`sr-practice-v39`) 갱신과 숫자 키보드가 올라온 뒤 입력칸이 가려지지 않는지(포커스 자동 스크롤 체감).
 
 ## v37 정리 (2027-01-02)
 
@@ -373,6 +385,8 @@ python3 -m http.server 8123
 | `live_check_v36.py` | v36 라이브 QA — `?v=36` HTTP 200·`#saveChip` 0·대념처경 2독→3독 누적·`+1독` 버튼·콘솔 오류 0 |
 | `qa_back_top_v37.py` | v37 `위로` 버튼 로컬 QA 130항목 — 오늘 탭 포함 17개 화면에서「위로」표시(높이 46px·알약형·하단 내비 위), 누르면 `scrollTo({top:0,behavior:"smooth"})` 1회·`scrollY` 0·화면 전환 없음, 독송 하루 기록 `#chantBackToday`「오늘로」그대로, 100/125/150%·1280 넘침 0, 회귀, 콘솔 오류 0 |
 | `live_check_v37.py` | v37 라이브 QA — `?v=37` HTTP 200·자산 SHA-256 일치·`sw.js` `sr-practice-v38`·오늘 포함「위로」표시·클릭 `scrollY` 0·콘솔 오류 0 |
+| `qa_todo_v38.py` | v38 `미실행항목` 바로가기 로컬 QA 51항목 — 알약 아래 제목 `미실행항목`+걷기 버튼 1줄(사용자 화면과 같은 75% 상태), 누르면 일지 기록 탭·해당 목표 입력칸 `document.activeElement`·스크롤, 달력 상세 공통(달력 닫고 이동), 여러 개 2줄·전부 100% 완료 문구·일지 없는 날/목표 없는 날 그대로, 44px·100/125/150%·1280 넘침 0, 회귀, 콘솔 오류 0 |
+| `live_check_v38.py` | v38 라이브 QA — `?v=38` HTTP 200·자산 10개 SHA-256 일치·`sw.js` `sr-practice-v39`·오늘 75% 화면 `미실행항목`+걷기 버튼 1줄·누르면 걷기 입력칸 포커스·8000 저장 뒤 `오늘 목표 다 했어요 ✓`·달력 어제 2줄·좌선 포커스·콘솔 오류 0 |
 
 마지막 결과 (2026-12-28):
 - `e2e_main.py` — 검사 78개 모두 통과, 콘솔 오류 0, 125%·150% 넘침·잘림·작은 글씨·작은 터치 0.

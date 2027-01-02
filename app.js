@@ -973,14 +973,35 @@
       return C.appliesOn(g, e.day) && (g.active || (e.values && e.values[g.id] != null));
     });
     if (goals.length) {
+      // v38: 달성률 알약 바로 아래 '미실행항목' — 아직 100%가 아닌 활성 목표를 먼저 보여 주고,
+      // 줄 전체를 누르면 그날 일지 기록의 그 목표 입력칸으로 바로 간다. 전부 100%면 완료 표시만 남긴다.
+      const activeGs = C.dayGoals(state.goals, e.day);
+      const todoBtns = [];
       const goalHtml = goals.map(function (g) {
         const v = C.goalValue(e, g.id);
         const t = C.dayTarget(g);
         const r = C.goalRateOn(e, g);
-        return '<div class="kv-goal"><span>' + esc(g.name) + '</span><b>' + fmtNum(v) + esc(g.unit || '') + '</b> / ' + fmtNum(Math.round(t * 100) / 100) + esc(g.unit || '') + ' · ' + Math.round(r) + '%</div>';
+        const tTxt = fmtNum(Math.round(t * 100) / 100) + esc(g.unit || '');
+        const vTxt = fmtNum(v) + esc(g.unit || '');
+        if (g.active && r < 100) {
+          todoBtns.push('<button type="button" class="goal-todo__btn" data-goal-jump="' + esc(e.day) + '" data-goal-id="' + esc(g.id) + '"' +
+            ' aria-label="' + esc(g.name + ' 기록하러 가기 (' + fmtNum(v) + (g.unit || '') + ' / ' + fmtNum(Math.round(t * 100) / 100) + (g.unit || '') + ')') + '">' +
+            '<span class="goal-todo__txt">' + esc(g.name) + ' <b>' + vTxt + '</b> / ' + tTxt + '</span>' +
+            '<span class="goal-todo__chev" aria-hidden="true">›</span></button>');
+        }
+        return '<div class="kv-goal"><span>' + esc(g.name) + '</span><b>' + vTxt + '</b> / ' + tTxt + ' · ' + Math.round(r) + '%</div>';
       }).join('');
+      let todoBlock = '';
+      if (activeGs.length) {
+        if (todoBtns.length) {
+          todoBlock = '<div class="goal-todo" role="group" aria-label="미실행항목">' +
+            '<div class="goal-todo__title">미실행항목</div>' + todoBtns.join('') + '</div>';
+        } else {
+          todoBlock = '<div class="goal-todo-done">' + (e.day === C.todayStr() ? '오늘 목표 다 했어요 ✓' : '이날 목표 다 했어요 ✓') + '</div>';
+        }
+      }
       const r = C.dayRate(state.goals, e);
-      rows.push('<div class="kv-row"><dt>수행 목표</dt><dd>' + (r == null ? '' : '<span class="rate-pill' + (r >= 100 ? ' is-done' : '') + '">달성률 ' + Math.round(r) + '%</span>') + goalHtml + '</dd></div>');
+      rows.push('<div class="kv-row"><dt>수행 목표</dt><dd>' + (r == null ? '' : '<span class="rate-pill' + (r >= 100 ? ' is-done' : '') + '">달성률 ' + Math.round(r) + '%</span>') + todoBlock + goalHtml + '</dd></div>');
     }
     kv('주요사건', escBr(cleanEventText(e.main_event)));
     if (e.event_tags && e.event_tags.length) kv('태그', e.event_tags.map(function (t) { return '#' + esc(t); }).join(' '));
@@ -2698,6 +2719,29 @@
     window.scrollTo(0, 0);
   }
 
+  // v38: '미실행항목' 줄 → 그날 일지 기록(openJournal)을 열고 해당 목표 입력칸까지 스크롤·포커스.
+  // 렌더 직후 입력칸이 아직 없으면 다음 프레임에 다시 찾는다(최대 30프레임).
+  function goalInputEl(id) {
+    const list = document.querySelectorAll('#goalInputs input[data-goal-val]');
+    for (let i = 0; i < list.length; i++) if (list[i].getAttribute('data-goal-val') === id) return list[i];
+    return null;
+  }
+  function jumpToGoal(day, goalId) {
+    openJournal(day);
+    let tries = 0;
+    (function attempt() {
+      const inp = goalInputEl(goalId);
+      if (inp) {
+        if (inp.scrollIntoView) {
+          try { inp.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (err) { inp.scrollIntoView(); }
+        }
+        try { inp.focus({ preventScroll: true }); } catch (err) { inp.focus(); }
+        return;
+      }
+      if (++tries <= 30) requestAnimationFrame(attempt);
+    })();
+  }
+
   // ==========================================================================
   // 일지 기록 — 폼 상태 · 자동 임시 저장
   // ==========================================================================
@@ -4364,6 +4408,10 @@
       if (op) { openChant(op.getAttribute('data-quick-open'), C.todayStr()); return; }
     });
     $('todayWriteBtn').addEventListener('click', function () { openJournal(C.todayStr()); });
+    $('todayJournalBody').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-goal-jump]');
+      if (b) { jumpToGoal(b.getAttribute('data-goal-jump'), b.getAttribute('data-goal-id')); return; }
+    });
 
     // ----- 독송: 갈래 탭 · 단계 탭 · 글씨 크기 -----
     $('chantModeTabs').addEventListener('click', function (e) {
@@ -4596,6 +4644,8 @@
       if (d) d.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     $('calDetail').addEventListener('click', function (e) {
+      const gj = e.target.closest('[data-goal-jump]');
+      if (gj) { jumpToGoal(gj.getAttribute('data-goal-jump'), gj.getAttribute('data-goal-id')); return; }
       const ed = e.target.closest('[data-cal-edit]');
       if (ed) { openJournal(ed.getAttribute('data-cal-edit')); return; }
       const ch = e.target.closest('[data-cal-chant]');
